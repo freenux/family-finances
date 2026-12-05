@@ -19,6 +19,8 @@ type StatsView struct {
 	Account          string             `json:"account"`     // husband|wife|family
 	Scope            string             `json:"scope"`       // daily|all|special；饼图/构成/对比条/Top 榜单全部跟随它变化
 	Total            int64              `json:"total"`
+	SettledThrough   string             `json:"settledThrough"`
+	SettledDays      int                `json:"settledDays"`
 	Categories       []StatsCategorySeg `json:"categories"`
 	MonthlyCompare   []StatsBucket      `json:"monthlyCompare"`
 	QuarterlyCompare []StatsBucket      `json:"quarterlyCompare"`
@@ -26,10 +28,12 @@ type StatsView struct {
 }
 
 type StatsCategorySeg struct {
-	CategoryID string `json:"category_id"`
-	Name       string `json:"name"`
-	Amount     int64  `json:"amount"`
-	Color      string `json:"color"`
+	CategoryID string   `json:"category_id"`
+	Name       string   `json:"name"`
+	Amount     int64    `json:"amount"`
+	Color      string   `json:"color"`
+	YoY        *float64 `json:"yoy"`
+	Chain      *float64 `json:"chain,omitempty"`
 }
 
 type StatsBucket struct {
@@ -65,24 +69,22 @@ var statsPalette = []string{
 }
 
 type QueryStats struct {
-	txRepo  port.TransactionRepo
-	catRepo port.CategoryRepo
+	txRepo port.TransactionRepo
 }
 
-func NewQueryStats(tx port.TransactionRepo, cat port.CategoryRepo) *QueryStats {
-	return &QueryStats{txRepo: tx, catRepo: cat}
+func NewQueryStats(tx port.TransactionRepo) *QueryStats {
+	return &QueryStats{txRepo: tx}
 }
 
 // Execute 聚合一个周期（月/季/年）×方向×账户×口径的完整统计视图。
 // topLimit 传 <=0 时默认 10。
 //
 // 各部分口径：
-//   - 饼图/构成跟随 scope；
+//   - 饼图/构成跟随 scope，统计至上月底；
 //   - 月/季对比条也跟随 scope——Amount/Chain/YoY 都基于该口径重算；Special 字段是
 //     "Amount 里的专项那一截"，供前端叠斜纹段（语义见 StatsBucket 注释）；
-//   - Top 流水同样跟随 scope：选了"日常"却在大额榜首看到装修款，等于告诉用户
-//     筛选没生效——想看装修就切到"仅专项/全部"。
-func (uc *QueryStats) Execute(ctx context.Context, p domain.Period, dir domain.Direction, account domain.Account, scope domain.Scope, topLimit int) (StatsView, error) {
+//   - 本期 Top 流水使用构成的结算区间和口径。
+func (uc *QueryStats) Execute(ctx context.Context, p domain.Period, dir domain.Direction, account domain.Account, scope domain.Scope, topLimit int, now time.Time) (StatsView, error) {
 	if topLimit <= 0 {
 		topLimit = 10
 	}
@@ -90,45 +92,22 @@ func (uc *QueryStats) Execute(ctx context.Context, p domain.Period, dir domain.D
 		return StatsView{}, fmt.Errorf("invalid direction: %s", dir)
 	}
 
-	// 1. 分类聚合（跟随入参 scope）
-	aggs, err := uc.txRepo.AggregateByCategory(ctx, p, account, scope)
+	settled := p
+	if cutoff := domain.CurrentMonth(now).Start; cutoff.Before(settled.End) {
+		settled.End = cutoff
+	}
+	segs, total, err := uc.categoryComposition(ctx, settled, dir, account, scope)
 	if err != nil {
 		return StatsView{}, err
 	}
-	cats, err := uc.catRepo.ListAll(ctx)
-	if err != nil {
-		return StatsView{}, err
-	}
-	catByID := make(map[string]domain.Category, len(cats))
-	for _, c := range cats {
-		catByID[c.ID] = c
-	}
-	// 筛出与 direction 匹配的科目（通过一级组前缀）
-	var filtered []domain.CategoryAggregation
-	for _, a := range aggs {
-		if a.Amount == 0 {
-			continue
-		}
-		parent := a.ParentID
-		if dir == domain.DirectionExpense && strings.HasPrefix(parent, "expense.") {
-			filtered = append(filtered, a)
-		} else if dir == domain.DirectionIncome && strings.HasPrefix(parent, "income.") {
-			filtered = append(filtered, a)
-		}
-	}
-	sort.Slice(filtered, func(i, j int) bool { return filtered[i].Amount > filtered[j].Amount })
-
-	segs := make([]StatsCategorySeg, 0, len(filtered))
-	var total int64
-	for i, a := range filtered {
-		color := statsPalette[i%len(statsPalette)]
-		segs = append(segs, StatsCategorySeg{
-			CategoryID: a.CategoryID,
-			Name:       a.Name,
-			Amount:     a.Amount,
-			Color:      color,
-		})
-		total += a.Amount
+	var settledThrough string
+	var settledDays int
+	if settled.Start.Before(settled.End) {
+		settledThrough = settled.End.AddDate(0, -1, 0).Format("2006-01")
+		// 用日历日期计算天数，避免夏令时影响日均值。
+		start := time.Date(settled.Start.Year(), settled.Start.Month(), 1, 0, 0, 0, 0, time.UTC)
+		end := time.Date(settled.End.Year(), settled.End.Month(), 1, 0, 0, 0, 0, time.UTC)
+		settledDays = int(end.Sub(start) / (24 * time.Hour))
 	}
 
 	// 2. 月度/季度对比桶：显示 N 期；为算同比/环比，额外多查基期。
@@ -158,10 +137,13 @@ func (uc *QueryStats) Execute(ctx context.Context, p domain.Period, dir domain.D
 	attachSpecial(monthly, monthlySpecialSeg)
 	attachSpecial(quarterly, quarterlySpecialSeg)
 
-	// 3. Top 流水：跟随入参 scope，与饼图/对比条同口径
-	tops, err := uc.txRepo.TopTransactions(ctx, p, dir, account, scope, topLimit)
-	if err != nil {
-		return StatsView{}, err
+	// 3. 本期 Top 流水
+	var tops []port.TopTransaction
+	if settledDays > 0 {
+		tops, err = uc.txRepo.TopTransactions(ctx, settled, dir, account, scope, topLimit)
+		if err != nil {
+			return StatsView{}, err
+		}
 	}
 	topOut := make([]StatsTopTx, 0, len(tops))
 	for _, t := range tops {
@@ -196,11 +178,70 @@ func (uc *QueryStats) Execute(ctx context.Context, p domain.Period, dir domain.D
 		Account:          string(account),
 		Scope:            string(scope),
 		Total:            total,
+		SettledThrough:   settledThrough,
+		SettledDays:      settledDays,
 		Categories:       segs,
 		MonthlyCompare:   monthly,
 		QuarterlyCompare: quarterly,
 		TopTransactions:  topOut,
 	}, nil
+}
+
+func (uc *QueryStats) categoryComposition(ctx context.Context, p domain.Period, dir domain.Direction, account domain.Account, scope domain.Scope) ([]StatsCategorySeg, int64, error) {
+	segs := []StatsCategorySeg{}
+	if !p.Start.Before(p.End) {
+		return segs, 0, nil
+	}
+	aggs, err := uc.txRepo.AggregateByCategory(ctx, p, account, scope)
+	if err != nil {
+		return nil, 0, err
+	}
+	var total int64
+	for _, a := range aggs {
+		if a.Amount != 0 && strings.HasPrefix(a.ParentID, string(dir)+".") {
+			segs = append(segs, StatsCategorySeg{CategoryID: a.CategoryID, Name: a.Name, Amount: a.Amount})
+			total += a.Amount
+		}
+	}
+	if len(segs) == 0 {
+		return segs, total, nil
+	}
+
+	yoy, err := uc.categoryAmounts(ctx, domain.Period{Start: p.Start.AddDate(-1, 0, 0), End: p.End.AddDate(-1, 0, 0)}, account, scope)
+	if err != nil {
+		return nil, 0, err
+	}
+	var chain map[string]int64
+	if p.Type != domain.PeriodAnnual {
+		previous := p.Previous()
+		// 环比基期取上一期已结算月数相同的一段。
+		months := (p.End.Year()-p.Start.Year())*12 + int(p.End.Month()-p.Start.Month())
+		previous.End = previous.Start.AddDate(0, months, 0)
+		chain, err = uc.categoryAmounts(ctx, previous, account, scope)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	sort.SliceStable(segs, func(i, j int) bool { return segs[i].Amount > segs[j].Amount })
+	for i := range segs {
+		seg := &segs[i]
+		seg.Color = statsPalette[i%len(statsPalette)]
+		seg.YoY = pctDelta(seg.Amount, yoy[seg.CategoryID])
+		seg.Chain = pctDelta(seg.Amount, chain[seg.CategoryID])
+	}
+	return segs, total, nil
+}
+
+func (uc *QueryStats) categoryAmounts(ctx context.Context, p domain.Period, account domain.Account, scope domain.Scope) (map[string]int64, error) {
+	aggs, err := uc.txRepo.AggregateByCategory(ctx, p, account, scope)
+	if err != nil {
+		return nil, err
+	}
+	amounts := make(map[string]int64, len(aggs))
+	for _, a := range aggs {
+		amounts[a.CategoryID] = a.Amount
+	}
+	return amounts, nil
 }
 
 func granLabel(t domain.PeriodType) string {

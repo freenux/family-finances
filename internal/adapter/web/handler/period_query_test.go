@@ -122,19 +122,18 @@ func TestParsePeriodFromQueryDefaults(t *testing.T) {
 	}
 }
 
-// TestStatsAPIDefaultPeriod 覆盖 StatsAPI 独立维护的那份「粒度短别名 → 默认周期」逻辑，
-// 确认它现在也统一走 defaultPeriodFor、取上一个完整周期，且 URL 显式 period 不被覆盖。
+// TestStatsAPIDefaultPeriod 验证默认周期包含上个结算月，并保留显式指定的周期。
 func TestStatsAPIDefaultPeriod(t *testing.T) {
-	now := time.Now()
+	settledMonth := domain.CurrentMonth(time.Now()).Previous()
 	tests := []struct {
 		name      string
 		query     string
 		wantLabel string
 	}{
-		{"缺省粒度(month)_取上月", "", domain.CurrentMonth(now).Previous().Label},
-		{"granularity=month_显式_取上月", "granularity=month", domain.CurrentMonth(now).Previous().Label},
-		{"granularity=quarter_取上季度", "granularity=quarter", domain.CurrentQuarter(now).Previous().Label},
-		{"granularity=year_取上一年", "granularity=year", domain.CurrentYear(now).Previous().Label},
+		{"缺省粒度取上月", "", settledMonth.Label},
+		{"月度取上月", "granularity=month", settledMonth.Label},
+		{"季度取上月所在季度", "granularity=quarter", domain.CurrentQuarter(settledMonth.Start).Label},
+		{"年度取上月所在年度", "granularity=year", domain.CurrentYear(settledMonth.Start).Label},
 		{"显式period不被覆盖", "granularity=quarter&period=2020Q1", "2020Q1"},
 	}
 

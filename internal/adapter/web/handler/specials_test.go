@@ -184,7 +184,7 @@ func newSpecialTestHandler(txRepo *stubTxRepo, projects ...domain.SpecialProject
 		txRepo:      txRepo,
 		catRepo:     stubCatRepo{},
 		specialView: usecase.NewSpecialView(&stubSpecialRepo{projects: projects}),
-		queryStats:  usecase.NewQueryStats(txRepo, stubCatRepo{}),
+		queryStats:  usecase.NewQueryStats(txRepo),
 		log:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 }

@@ -1,5 +1,5 @@
 // Alpine 组件：统计页。数据来自 GET /api/stats 与 /api/stats/top，后端直接聚合真实流水。
-// 依赖 period_utils.js 提供的 defaultPeriodKey / shiftPeriodKey。
+// 依赖 period_utils.js 提供的周期切换函数。
 // 统计口径的唯一一份定义：切换按钮的文案、头部副标题、对比条标题都从这里取。
 // 顺序即按钮顺序；第一项是缺省口径（与后端 domain.ParseScope 的兜底保持一致）。
 const SCOPES = [
@@ -9,7 +9,8 @@ const SCOPES = [
 ];
 
 function statsPage() {
-  const DAYS_IN = { month: 30, quarter: 90, year: 365 };
+  let defaults;
+  let viewRequest;
 
   return {
     granularity: 'month',
@@ -17,7 +18,7 @@ function statsPage() {
     account:     'family',
     // 默认日常口径：默认视图必须是干净的，一次装修就能把全局同比拉到 +368%
     scope:       'daily',
-    periodKey:   defaultPeriodKey('month'),
+    periodKey:   '',
     expandTop:   false,
 
     // 当前主视图（GET /api/stats 结果）
@@ -32,6 +33,9 @@ function statsPage() {
     focusing:  false,
 
     init() {
+      const { defaultMonth, defaultQuarter, defaultYear } = this.$el.dataset;
+      defaults = { month: defaultMonth, quarter: defaultQuarter, year: defaultYear };
+      this.periodKey = defaults.month;
       this.fetchView();
     },
 
@@ -39,7 +43,7 @@ function statsPage() {
     setGranularity(g) {
       if (this.granularity === g) return;
       this.granularity = g;
-      this.periodKey = defaultPeriodKey(g);
+      this.periodKey = defaults[g];
       this.resetFocus();
       this.expandTop = false;
       this.fetchView();
@@ -127,6 +131,9 @@ function statsPage() {
 
     // --- 远端请求 ---
     async fetchView() {
+      viewRequest?.abort();
+      const request = new AbortController();
+      viewRequest = request;
       this.loading = true;
       this.errorMsg = '';
       const q = new URLSearchParams({
@@ -137,14 +144,17 @@ function statsPage() {
         scope: this.scope,
       });
       try {
-        const r = await fetch('/api/stats?' + q.toString());
+        const r = await fetch('/api/stats?' + q.toString(), { signal: request.signal });
         if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()));
-        this.view = await r.json();
+        const view = await r.json();
+        if (viewRequest === request) this.view = view;
       } catch (e) {
-        this.errorMsg = e.message;
-        this.view = null;
+        if (viewRequest === request) {
+          this.errorMsg = e.message;
+          this.view = null;
+        }
       } finally {
-        this.loading = false;
+        if (viewRequest === request) this.loading = false;
       }
     },
 
@@ -196,9 +206,8 @@ function statsPage() {
 
     perDayLabel() {
       const v = this.view;
-      if (!v) return '';
-      const d = DAYS_IN[this.granularity];
-      return '日均 ' + this.fmtYuan(Math.round(v.total / d));
+      if (!v?.settledDays) return '';
+      return '日均 ' + this.fmtYuan(Math.round(v.total / v.settledDays));
     },
 
     prevPeriodKey() {

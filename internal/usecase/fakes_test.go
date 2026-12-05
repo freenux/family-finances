@@ -42,6 +42,7 @@ func testCategories() []domain.Category {
 
 type fakeTransactionRepo struct {
 	periodAgg  map[string][]domain.CategoryAggregation
+	rangeAgg   map[domain.Scope]map[[2]time.Time][]domain.CategoryAggregation
 	bucketAmts map[string]int64 // bucket label -> amount，供 SumByBuckets 用
 	allTxs     []domain.Transaction
 	allBatches []domain.ImportBatch
@@ -108,6 +109,9 @@ func (f *fakeTransactionRepo) ListPendingCategory(context.Context, int) ([]domai
 }
 
 func (f *fakeTransactionRepo) AggregateByCategory(_ context.Context, p domain.Period, _ domain.Account, scope domain.Scope) ([]domain.CategoryAggregation, error) {
+	if f.rangeAgg != nil {
+		return f.rangeAgg[scope][[2]time.Time{p.Start, p.End}], nil
+	}
 	switch scope {
 	case domain.ScopeSpecial:
 		return f.specialAgg[p.Label], nil
