@@ -581,7 +581,8 @@ type txRowJSON struct {
 	Status           string `json:"status"`
 	CategoryID       string `json:"category_id"`
 	SpecialID        string `json:"special_id"`
-	RawRow           string `json:"raw_row"`
+
+	RawRow *string `json:"raw_row,omitempty"`
 }
 
 // specialJSON 流水页专项下拉用
@@ -591,8 +592,8 @@ type specialJSON struct {
 	Active bool   `json:"active"`
 }
 
-func txRowJSONFrom(t domain.Transaction) txRowJSON {
-	return txRowJSON{
+func txRowJSONFrom(t domain.Transaction, includeRaw bool) txRowJSON {
+	row := txRowJSON{
 		ID:               t.ID,
 		OccurredAt:       t.OccurredAt.Format("2006-01-02"),
 		Source:           string(t.Source),
@@ -607,8 +608,12 @@ func txRowJSONFrom(t domain.Transaction) txRowJSON {
 		Status:           string(t.Status),
 		CategoryID:       t.CategoryID,
 		SpecialID:        t.SpecialID,
-		RawRow:           t.RawRow,
 	}
+	if includeRaw {
+		raw := t.RawRow
+		row.RawRow = &raw
+	}
+	return row
 }
 
 type catJSON struct {
@@ -699,7 +704,7 @@ func (h *Handler) ListTransactions(w http.ResponseWriter, r *http.Request) {
 
 	txJSON := make([]txRowJSON, 0, len(txs))
 	for _, t := range txs {
-		txJSON = append(txJSON, txRowJSONFrom(t))
+		txJSON = append(txJSON, txRowJSONFrom(t, true))
 	}
 
 	specials, err := h.listSpecialsJSON(r.Context())
@@ -782,7 +787,8 @@ func (h *Handler) listSpecialsJSON(ctx context.Context) ([]specialJSON, error) {
 }
 
 // ListTransactionsAPI: GET /api/transactions?type=...&period=...&account=...
-// 返回与列表页 SSR 嵌入 JSON 相同的 txRowJSON 数组，供前端切换周期时客户端刷新。
+// 默认返回完整流水。年度首屏可用 detail=compact 省略原始账单，
+// 搜索需要原文时用 detail=raw 单独获取。
 func (h *Handler) ListTransactionsAPI(w http.ResponseWriter, r *http.Request) {
 	p, err := txListPeriod(r)
 	if err != nil {
@@ -795,9 +801,20 @@ func (h *Handler) ListTransactionsAPI(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, err)
 		return
 	}
+	detail := r.URL.Query().Get("detail")
+	if detail == "raw" {
+		raw := make(map[string]string, len(txs))
+		for _, t := range txs {
+			if t.RawRow != "" {
+				raw[t.ID] = t.RawRow
+			}
+		}
+		writeJSON(w, map[string]any{"raw_rows": raw})
+		return
+	}
 	out := make([]txRowJSON, 0, len(txs))
 	for _, t := range txs {
-		out = append(out, txRowJSONFrom(t))
+		out = append(out, txRowJSONFrom(t, detail != "compact"))
 	}
 	writeJSON(w, map[string]any{"transactions": out})
 }
