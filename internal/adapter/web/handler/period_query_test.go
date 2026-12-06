@@ -164,6 +164,49 @@ func TestStatsAPIDefaultPeriod(t *testing.T) {
 	}
 }
 
+func TestListTransactionsAPIRawDetail(t *testing.T) {
+	repo := newStubTxRepo()
+	repo.listTxs = []domain.Transaction{
+		{ID: "tx-with-raw", RawRow: "账单原文", Amount: 125},
+		{ID: "tx-no-raw", Amount: 150},
+	}
+	h := &Handler{txRepo: repo}
+	for _, detail := range []string{"compact", "raw", "full"} {
+		t.Run(detail, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/transactions?type=annual&period=2025&detail="+detail, nil)
+			rec := httptest.NewRecorder()
+			h.ListTransactionsAPI(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d; want 200", rec.Code)
+			}
+			var body struct {
+				Transactions []txRowJSON       `json:"transactions"`
+				RawRows      map[string]string `json:"raw_rows"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if detail == "raw" {
+				if len(body.Transactions) != 0 || len(body.RawRows) != 1 || body.RawRows["tx-with-raw"] != "账单原文" {
+					t.Fatalf("原文响应 = %+v; want 仅一笔非空原文", body)
+				}
+				return
+			}
+			rows := body.Transactions
+			if len(rows) != 2 || rows[0].ID != "tx-with-raw" || rows[0].AmountFen != 125 {
+				t.Fatalf("流水 = %+v; want 两笔原有流水及其金额", rows)
+			}
+			if detail == "compact" {
+				if rows[0].RawRow != nil || rows[1].RawRow != nil {
+					t.Fatal("精简流水包含原文")
+				}
+			} else if rows[0].RawRow == nil || *rows[0].RawRow != "账单原文" || rows[1].RawRow == nil || *rows[1].RawRow != "" {
+				t.Fatal("完整接口应保留原文及原文字段的空值")
+			}
+		})
+	}
+}
+
 // ---- 缺陷 8：AI 财报页 / 资产快照页的默认周期必须和其它页面对齐 ----
 
 // stubReportRepo 记录被问到的期间；不返回任何存档（走"尚无财报"分支）

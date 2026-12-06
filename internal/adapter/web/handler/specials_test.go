@@ -32,8 +32,9 @@ type stubTxRepo struct {
 	bucketCalls  int                                 // SumByBuckets 被调用次数（一次拿两组，不按口径各查一遍）
 	topScopes    []domain.Scope                      // TopTransactions 收到的口径序列
 	listPeriods  []domain.Period                     // List 收到的周期序列（验默认周期）
-	batchIDs     []string                            // SetSpecialForIDs 收到的 id
-	batchSpecial string                              // SetSpecialForIDs 收到的专项 id
+	listTxs      []domain.Transaction
+	batchIDs     []string // SetSpecialForIDs 收到的 id
+	batchSpecial string   // SetSpecialForIDs 收到的专项 id
 }
 
 func newStubTxRepo(ids ...string) *stubTxRepo {
@@ -62,7 +63,7 @@ func (r *stubTxRepo) Get(context.Context, string) (domain.Transaction, error) {
 }
 func (r *stubTxRepo) List(_ context.Context, p domain.Period, _ domain.Account) ([]domain.Transaction, error) {
 	r.listPeriods = append(r.listPeriods, p)
-	return nil, nil
+	return r.listTxs, nil
 }
 func (r *stubTxRepo) ListPendingCategory(context.Context, int) ([]domain.Transaction, error) {
 	return nil, nil
