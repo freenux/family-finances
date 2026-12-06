@@ -3,10 +3,98 @@ package usecase
 import (
 	"context"
 	"testing"
+	"time"
 
 	"family-finances/internal/domain"
 	"family-finances/internal/port"
 )
+
+func TestQueryStatsCategoryCompositionThroughLastMonth(t *testing.T) {
+	monthStart := func(label string) time.Time {
+		t.Helper()
+		p, err := domain.ParsePeriod(label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Start
+	}
+	const shopping = "expense.discretion.shopping"
+	const salary = "income.salary.husband"
+	ranges := map[[2]time.Time][]domain.CategoryAggregation{}
+	add := func(start, end string, expense, income int64) {
+		ranges[[2]time.Time{monthStart(start), monthStart(end)}] = []domain.CategoryAggregation{
+			{CategoryID: shopping, ParentID: "expense.discretion", Amount: expense},
+			{CategoryID: salary, ParentID: "income.salary", Amount: income},
+		}
+	}
+	add("2026-10", "2026-12", 30000, 50000)
+	add("2025-10", "2025-12", 20000, 40000)
+	add("2026-07", "2026-09", 40000, 20000)
+	add("2026-01", "2026-12", 60000, 80000)
+	add("2025-01", "2025-12", 40000, 0)
+	add("2026-07", "2026-10", 80000, 60000)
+	add("2025-07", "2025-10", 40000, 10000)
+	add("2026-04", "2026-07", 100000, 20000)
+	add("2026-11", "2026-12", 12000, 60000)
+	add("2025-11", "2025-12", 6000, 0)
+	add("2026-10", "2026-11", 10000, 0)
+
+	uc := NewQueryStats(&fakeTransactionRepo{rangeAgg: map[domain.Scope]map[[2]time.Time][]domain.CategoryAggregation{
+		domain.ScopeDaily: ranges,
+	}})
+	now := monthStart("2026-12").AddDate(0, 0, 4)
+	ratio := func(value float64) *float64 { return &value }
+	tests := []struct {
+		name, period, category, through string
+		direction                       domain.Direction
+		amount                          int64
+		yoy, chain                      *float64
+	}{
+		{"未结束季度", "2026Q4", shopping, "2026-11", domain.DirectionExpense, 30000, ratio(.5), ratio(-.25)},
+		{"未结束年度", "2026", shopping, "2026-11", domain.DirectionExpense, 60000, ratio(.5), nil},
+		{"已结束季度", "2026Q3", shopping, "2026-09", domain.DirectionExpense, 80000, ratio(1), ratio(-.2)},
+		{"月度", "2026-11", shopping, "2026-11", domain.DirectionExpense, 12000, ratio(1), ratio(.2)},
+		{"收入基期为零", "2026-11", salary, "2026-11", domain.DirectionIncome, 60000, nil, nil},
+		{"本月尚未结算", "2026-12", "", "", domain.DirectionExpense, 0, nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := domain.ParsePeriod(tt.period)
+			if err != nil {
+				t.Fatal(err)
+			}
+			view, err := uc.Execute(context.Background(), p, tt.direction, domain.AccountFamily, domain.ScopeDaily, 10, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if view.Total != tt.amount || view.SettledThrough != tt.through {
+				t.Fatalf("合计和结算月 = %d, %q; want %d, %q", view.Total, view.SettledThrough, tt.amount, tt.through)
+			}
+			if tt.category == "" {
+				if len(view.Categories) != 0 || view.SettledDays != 0 {
+					t.Fatalf("未结算周期的科目数和天数 = %d, %d; want 0, 0", len(view.Categories), view.SettledDays)
+				}
+				return
+			}
+			if len(view.Categories) != 1 || view.Categories[0].CategoryID != tt.category {
+				t.Fatalf("科目 = %+v; want %s", view.Categories, tt.category)
+			}
+			seg := view.Categories[0]
+			for _, cmp := range []struct {
+				name      string
+				got, want *float64
+			}{{"同比", seg.YoY, tt.yoy}, {"环比", seg.Chain, tt.chain}} {
+				if cmp.got == nil || cmp.want == nil {
+					if cmp.got != cmp.want {
+						t.Errorf("%s为空 = %t; want %t", cmp.name, cmp.got == nil, cmp.want == nil)
+					}
+				} else if *cmp.got != *cmp.want {
+					t.Errorf("%s = %v; want %v", cmp.name, *cmp.got, *cmp.want)
+				}
+			}
+		})
+	}
+}
 
 // bucketByLabel 从展示桶里按 label 找一条；调用方保证桶里一定有这个 label。
 func bucketByLabel(t *testing.T, bs []StatsBucket, label string) StatsBucket {
@@ -57,8 +145,7 @@ func TestQueryStatsCompareFollowsScope(t *testing.T) {
 			"2026Q3":  500000, // 7 月属于 Q3
 		},
 	}
-	catRepo := &fakeCategoryRepo{cats: testCategories()}
-	uc := NewQueryStats(txRepo, catRepo)
+	uc := NewQueryStats(txRepo)
 	p, err := domain.ParsePeriod("2026-08")
 	if err != nil {
 		t.Fatalf("ParsePeriod: %v", err)
@@ -67,7 +154,7 @@ func TestQueryStatsCompareFollowsScope(t *testing.T) {
 
 	views := make(map[domain.Scope]StatsView, 3)
 	for _, scope := range []domain.Scope{domain.ScopeDaily, domain.ScopeAll, domain.ScopeSpecial} {
-		v, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, scope, 10)
+		v, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, scope, 10, p.End)
 		if err != nil {
 			t.Fatalf("Execute(%s): %v", scope, err)
 		}
@@ -141,23 +228,22 @@ func TestQueryStatsChainFollowsScope(t *testing.T) {
 			"2026-08": 500000, // 专项只砸在 8 月，7 月为 0
 		},
 	}
-	catRepo := &fakeCategoryRepo{cats: testCategories()}
-	uc := NewQueryStats(txRepo, catRepo)
+	uc := NewQueryStats(txRepo)
 	p, err := domain.ParsePeriod("2026-08")
 	if err != nil {
 		t.Fatalf("ParsePeriod: %v", err)
 	}
 	ctx := context.Background()
 
-	dailyView, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeDaily, 10)
+	dailyView, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeDaily, 10, p.End)
 	if err != nil {
 		t.Fatalf("Execute(daily): %v", err)
 	}
-	allView, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeAll, 10)
+	allView, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeAll, 10, p.End)
 	if err != nil {
 		t.Fatalf("Execute(all): %v", err)
 	}
-	specialView, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeSpecial, 10)
+	specialView, err := uc.Execute(ctx, p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeSpecial, 10, p.End)
 	if err != nil {
 		t.Fatalf("Execute(special): %v", err)
 	}
@@ -213,13 +299,13 @@ func TestQueryStatsTopFollowsScope(t *testing.T) {
 				domain.ScopeSpecial: {specialTop},
 				domain.ScopeAll:     {specialTop, dailyTop},
 			}}
-			uc := NewQueryStats(txRepo, &fakeCategoryRepo{cats: testCategories()})
+			uc := NewQueryStats(txRepo)
 			p, err := domain.ParsePeriod("2026Q2")
 			if err != nil {
 				t.Fatalf("ParsePeriod: %v", err)
 			}
 
-			view, err := uc.Execute(context.Background(), p, domain.DirectionExpense, domain.AccountFamily, tt.scope, 10)
+			view, err := uc.Execute(context.Background(), p, domain.DirectionExpense, domain.AccountFamily, tt.scope, 10, p.End)
 			if err != nil {
 				t.Fatalf("Execute(%s): %v", tt.scope, err)
 			}
@@ -247,10 +333,10 @@ func TestQueryStatsTopFollowsScope(t *testing.T) {
 func TestQueryStatsTopRespectsLimit(t *testing.T) {
 	rows := []port.TopTransaction{{ID: "a", Amount: 3}, {ID: "b", Amount: 2}, {ID: "c", Amount: 1}}
 	txRepo := &fakeTransactionRepo{tops: map[domain.Scope][]port.TopTransaction{domain.ScopeDaily: rows}}
-	uc := NewQueryStats(txRepo, &fakeCategoryRepo{cats: testCategories()})
+	uc := NewQueryStats(txRepo)
 	p, _ := domain.ParsePeriod("2026Q2")
 
-	view, err := uc.Execute(context.Background(), p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeDaily, 2)
+	view, err := uc.Execute(context.Background(), p, domain.DirectionExpense, domain.AccountFamily, domain.ScopeDaily, 2, p.End)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -274,9 +360,9 @@ func TestQueryStatsQueriesBucketsOnce(t *testing.T) {
 				bucketAmts:     map[string]int64{},
 				specialBuckets: map[string]int64{},
 			}
-			uc := NewQueryStats(txRepo, &fakeCategoryRepo{cats: testCategories()})
+			uc := NewQueryStats(txRepo)
 			if _, err := uc.Execute(context.Background(), p, domain.DirectionExpense,
-				domain.AccountFamily, scope, 10); err != nil {
+				domain.AccountFamily, scope, 10, p.End); err != nil {
 				t.Fatalf("Execute() error = %v", err)
 			}
 			if txRepo.bucketCalls != 2 {

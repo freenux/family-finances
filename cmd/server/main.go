@@ -65,7 +65,7 @@ func main() {
 	classifyPending := usecase.NewClassifyPending(txRepo, catRepo, llmClient, log)
 	importBill := usecase.NewImportBill(txRepo, catRepo).WithTrigger(classifyPending.Trigger)
 	queryRep := usecase.NewQueryReport(txRepo, catRepo).WithSpecialRepo(specialRepo)
-	queryStats := usecase.NewQueryStats(txRepo, catRepo)
+	queryStats := usecase.NewQueryStats(txRepo)
 	assetSvc := usecase.NewAssetSnapshotService(assetRepo)
 	contextPackBuilder := usecase.NewContextPackBuilder(queryRep, assetRepo, txRepo)
 	genReport := usecase.NewGenerateReport(contextPackBuilder, reportRepo, llmClient, cfg.OpenAIModel)

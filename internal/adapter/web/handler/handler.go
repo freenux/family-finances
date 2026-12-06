@@ -170,8 +170,7 @@ func parsePeriodFromQuery(r *http.Request, defaultType domain.PeriodType) (domai
 }
 
 // defaultPeriodFor 返回给定粒度「上一个完整周期」的 Period，作为默认周期兜底：
-// 当期还没走完，数字有误导性（环比/同比都会失真），所以默认值统一取上一个完整周期，
-// 而不是当期——三个页面、StatsAPI 都靠这一个函数对齐口径，改阈值/规则只用改这一处。
+// 现金流表、流水等页面在未指定周期时使用这个规则。
 func defaultPeriodFor(t domain.PeriodType, now time.Time) domain.Period {
 	switch t {
 	case domain.PeriodAnnual:
@@ -183,17 +182,16 @@ func defaultPeriodFor(t domain.PeriodType, now time.Time) domain.Period {
 	}
 }
 
-// periodTypeFromGranularityAlias 把 StatsAPI 用的短别名（month/quarter/year）转成
-// domain.PeriodType，好复用 defaultPeriodFor——两处「粒度」词表不同纯粹是历史遗留，
-// 这里只做一次翻译，不改 StatsAPI 对外的 querystring 约定。
-func periodTypeFromGranularityAlias(gran string) domain.PeriodType {
+// defaultStatsPeriod 返回上个结算月所在的周期。
+func defaultStatsPeriod(gran string, now time.Time) domain.Period {
+	settledMonth := domain.CurrentMonth(now).Previous()
 	switch gran {
 	case "month":
-		return domain.PeriodMonthly
+		return settledMonth
 	case "year":
-		return domain.PeriodAnnual
+		return domain.CurrentYear(settledMonth.Start)
 	default: // "quarter" 以及任何非法值
-		return domain.PeriodQuarterly
+		return domain.CurrentQuarter(settledMonth.Start)
 	}
 }
 
@@ -259,13 +257,22 @@ func (h *Handler) PartialReport(w http.ResponseWriter, r *http.Request) {
 
 type statsVM struct {
 	pageBase
+	DefaultMonth   string
+	DefaultQuarter string
+	DefaultYear    string
 	// 再平衡告警：最新快照的长期桶配置偏出引擎区间时非空（查询时现算，无新表）
 	Rebalance       []usecase.AllocationBand
 	RebalancePeriod string
 }
 
 func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
-	vm := statsVM{pageBase: pageBase{Title: "仪表盘", Nav: "stats"}}
+	now := time.Now()
+	vm := statsVM{
+		pageBase:       pageBase{Title: "仪表盘", Nav: "stats"},
+		DefaultMonth:   defaultStatsPeriod("month", now).Label,
+		DefaultQuarter: defaultStatsPeriod("quarter", now).Label,
+		DefaultYear:    defaultStatsPeriod("year", now).Label,
+	}
 	if bands, period, err := h.rebalanceAlerts(r.Context()); err != nil {
 		// 再平衡是增值信息，失败不阻塞仪表盘
 		h.log.Warn("rebalance alerts", "err", err)
@@ -298,11 +305,9 @@ func (h *Handler) StatsAPI(w http.ResponseWriter, r *http.Request) {
 		gran = "month"
 	}
 	label := q.Get("period")
+	now := time.Now()
 	if label == "" {
-		// gran 用的是前端短别名（month/quarter/year），跟 parsePeriodFromQuery 的
-		// type（monthly/quarterly/annual）不是一套词表，这里转一下再复用同一份
-		// defaultPeriodFor，避免两处各写一份「默认取哪期」的逻辑。
-		label = defaultPeriodFor(periodTypeFromGranularityAlias(gran), time.Now()).Label
+		label = defaultStatsPeriod(gran, now).Label
 	}
 	p, err := domain.ParsePeriod(label)
 	if err != nil {
@@ -317,7 +322,7 @@ func (h *Handler) StatsAPI(w http.ResponseWriter, r *http.Request) {
 	// 缺省 daily：默认视图必须是干净的，一次装修就能把全局同比拉到 +368%
 	scope := domain.ParseScope(q.Get("scope"))
 
-	view, err := h.queryStats.Execute(r.Context(), p, dir, acc, scope, 10)
+	view, err := h.queryStats.Execute(r.Context(), p, dir, acc, scope, 10, now)
 	if err != nil {
 		h.serverError(w, err)
 		return
