@@ -257,9 +257,7 @@ func (h *Handler) PartialReport(w http.ResponseWriter, r *http.Request) {
 
 type statsVM struct {
 	pageBase
-	DefaultMonth   string
-	DefaultQuarter string
-	DefaultYear    string
+	DefaultMonth string
 	// 再平衡告警：最新快照的长期桶配置偏出引擎区间时非空（查询时现算，无新表）
 	Rebalance       []usecase.AllocationBand
 	RebalancePeriod string
@@ -268,10 +266,8 @@ type statsVM struct {
 func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	vm := statsVM{
-		pageBase:       pageBase{Title: "仪表盘", Nav: "stats"},
-		DefaultMonth:   defaultStatsPeriod("month", now).Label,
-		DefaultQuarter: defaultStatsPeriod("quarter", now).Label,
-		DefaultYear:    defaultStatsPeriod("year", now).Label,
+		pageBase:     pageBase{Title: "仪表盘", Nav: "stats"},
+		DefaultMonth: defaultStatsPeriod("month", now).Label,
 	}
 	if bands, period, err := h.rebalanceAlerts(r.Context()); err != nil {
 		// 再平衡是增值信息，失败不阻塞仪表盘

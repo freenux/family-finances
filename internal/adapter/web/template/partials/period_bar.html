@@ -1,13 +1,51 @@
 {{define "period_bar"}}
-<div class="period-nav">
-  <button type="button" @click="shiftPeriod(-1)" title="上一期">◀</button>
-  <span class="cur" x-text="periodKey"></span>
-  <button type="button" @click="shiftPeriod(1)" title="下一期">▶</button>
-</div>
-<div class="seg">
-  <span class="seg-label">周期</span>
-  <button type="button" :class="granularity==='month'   ? 'active' : ''" @click="setGranularity('month')">月度</button>
-  <button type="button" :class="granularity==='quarter' ? 'active' : ''" @click="setGranularity('quarter')">季度</button>
-  <button type="button" :class="granularity==='year'    ? 'active' : ''" @click="setGranularity('year')">年度</button>
+<div class="period-nav" x-data="periodPicker()">
+  <button type="button" @click="shiftPeriod(-1)" :disabled="!shiftPeriodKey(granularity, periodKey, -1)"
+          aria-label="上一期" title="上一期">◀</button>
+  <button type="button" class="cur period-trigger" @click="openPicker(granularity, periodKey)"
+          :aria-label="'选择周期，当前为 ' + periodKey" aria-haspopup="dialog" aria-controls="period-picker">
+    <span x-text="periodKey"></span>
+  </button>
+  <button type="button" @click="shiftPeriod(1)" :disabled="!shiftPeriodKey(granularity, periodKey, 1)"
+          aria-label="下一期" title="下一期">▶</button>
+
+  <dialog class="period-dialog" id="period-picker" x-ref="periodDialog" aria-labelledby="period-picker-title">
+    <form @submit.prevent="jumpToPeriod(draftKind, draftPeriodKey()); $refs.periodDialog.close()">
+      <h3 id="period-picker-title">选择周期</h3>
+      <fieldset class="period-kinds" aria-label="周期类型">
+        <label><input type="radio" name="period-kind" value="year" x-model="draftKind"><span>年度</span></label>
+        <label><input type="radio" name="period-kind" value="quarter" x-model="draftKind"><span>季度</span></label>
+        <label><input type="radio" name="period-kind" value="month" x-model="draftKind"><span>月度</span></label>
+      </fieldset>
+
+      <div class="period-fields">
+        <label>
+          <span>年份</span>
+          <input type="number" inputmode="numeric" min="1" max="9999" required x-model.number="draftYear">
+        </label>
+        <label x-show="draftKind === 'quarter'">
+          <span>季度</span>
+          <select x-model.number="draftQuarter">
+            <template x-for="quarter in 4" :key="quarter">
+              <option :value="quarter" x-text="'第 ' + quarter + ' 季度'"></option>
+            </template>
+          </select>
+        </label>
+        <label x-show="draftKind === 'month'">
+          <span>月份</span>
+          <select x-model.number="draftMonth">
+            <template x-for="month in 12" :key="month">
+              <option :value="month" x-text="month + ' 月'"></option>
+            </template>
+          </select>
+        </label>
+      </div>
+
+      <div class="period-actions">
+        <button type="button" class="btn secondary" @click="$refs.periodDialog.close()">取消</button>
+        <button type="submit" class="btn">查看</button>
+      </div>
+    </form>
+  </dialog>
 </div>
 {{end}}

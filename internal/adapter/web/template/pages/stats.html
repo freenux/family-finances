@@ -271,8 +271,7 @@
   }
 </style>
 
-<div class="stats-wrap" x-data="statsPage()" x-cloak
-     data-default-month="{{.DefaultMonth}}" data-default-quarter="{{.DefaultQuarter}}" data-default-year="{{.DefaultYear}}">
+<div class="stats-wrap" x-data="statsPage()" x-cloak data-default-month="{{.DefaultMonth}}">
 
   <div class="stats-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
     <div class="flex-row" style="gap:10px;align-items:center;flex-wrap:wrap">
@@ -291,17 +290,8 @@
           <button :class="scope===s.key ? 'active' : ''" @click="setScope(s.key)" x-text="s.label"></button>
         </template>
       </div>
-      <div class="seg">
-        <button :class="granularity==='month'   ? 'active' : ''" @click="setGranularity('month')">月度</button>
-        <button :class="granularity==='quarter' ? 'active' : ''" @click="setGranularity('quarter')">季度</button>
-        <button :class="granularity==='year'    ? 'active' : ''" @click="setGranularity('year')">年度</button>
-      </div>
     </div>
-    <div class="period-nav">
-      <button @click="shiftPeriod(-1)" title="上一期">◀</button>
-      <span class="cur" x-text="periodKey"></span>
-      <button @click="shiftPeriod(1)" title="下一期">▶</button>
-    </div>
+    {{template "period_bar" .}}
   </div>
 
   {{if .Rebalance}}
@@ -347,7 +337,7 @@
         <div class="card small">
           <div class="cap">上一期</div>
           <div class="big" x-text="prevPeriodKey()"></div>
-          <div class="sub">点击 ◀ 返回查看</div>
+          <div class="sub" x-show="prevPeriodKey() !== '—'">点击 ◀ 返回查看</div>
         </div>
       </div>
 

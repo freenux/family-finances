@@ -9,7 +9,6 @@ const SCOPES = [
 ];
 
 function statsPage() {
-  let defaults;
   let viewRequest;
 
   return {
@@ -33,22 +32,11 @@ function statsPage() {
     focusing:  false,
 
     init() {
-      const { defaultMonth, defaultQuarter, defaultYear } = this.$el.dataset;
-      defaults = { month: defaultMonth, quarter: defaultQuarter, year: defaultYear };
-      this.periodKey = defaults.month;
+      this.periodKey = this.$el.dataset.defaultMonth;
       this.fetchView();
     },
 
     // --- state 变更入口 ---
-    setGranularity(g) {
-      if (this.granularity === g) return;
-      this.granularity = g;
-      this.periodKey = defaults[g];
-      this.resetFocus();
-      this.expandTop = false;
-      this.fetchView();
-    },
-
     setDirection(d) {
       if (this.direction === d) return;
       this.direction = d;
@@ -75,11 +63,7 @@ function statsPage() {
 
     shiftPeriod(delta) {
       const next = shiftPeriodKey(this.granularity, this.periodKey, delta);
-      if (!next) return;
-      this.periodKey = next;
-      this.resetFocus();
-      this.expandTop = false;
-      this.fetchView();
+      if (next) this.jumpToPeriod(this.granularity, next);
     },
 
     resetFocus() {
@@ -99,11 +83,7 @@ function statsPage() {
       this.fetchFocusTop();
     },
 
-    // 双击月度/季度对比柱：把仪表盘自身的周期切到该柱代表的那一期。
-    // kind 是 'month'/'quarter'，与 granularity 同一套词表；label 是后端算好的桶 label
-    // （'2026-07' / '2026Q3'），跟 periodKey 格式完全一致，直接用，不用再拼一遍。
-    // 单击的 focusBar 行为不变；双击会先触发两次 click（focusBar 互相抵消或短暂聚焦），
-    // 但这里落地时统一 resetFocus()，最终状态只看这次调用，不受之前两次 click 影响。
+    // 选择周期或双击对比柱时，清除旧周期的柱状图焦点。
     jumpToPeriod(kind, label) {
       if (this.granularity === kind && this.periodKey === label) return;
       this.granularity = kind;

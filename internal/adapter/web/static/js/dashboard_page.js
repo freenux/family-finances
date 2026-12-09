@@ -1,5 +1,7 @@
 // Alpine 组件：仪表盘。切换周期时走 GET /partials/report 拿 HTML 片段，innerHTML 替换 #report-container。
 function dashboardPage() {
+  let pendingRequest;
+
   return {
     granularity: 'month',
     periodKey:   '',
@@ -19,10 +21,10 @@ function dashboardPage() {
       return this.periodKey + ' 家庭财报';
     },
 
-    setGranularity(g) {
-      if (this.granularity === g) return;
-      this.granularity = g;
-      this.periodKey = defaultPeriodKey(g);
+    jumpToPeriod(kind, key) {
+      if (this.granularity === kind && this.periodKey === key) return;
+      this.granularity = kind;
+      this.periodKey = key;
       this.refreshReport();
     },
 
@@ -34,12 +36,13 @@ function dashboardPage() {
 
     shiftPeriod(delta) {
       const next = shiftPeriodKey(this.granularity, this.periodKey, delta);
-      if (!next) return;
-      this.periodKey = next;
-      this.refreshReport();
+      if (next) this.jumpToPeriod(this.granularity, next);
     },
 
     async refreshReport() {
+      pendingRequest?.abort();
+      const request = new AbortController();
+      pendingRequest = request;
       this.loading = true;
       this.errorMsg = '';
       const q = new URLSearchParams({
@@ -49,15 +52,16 @@ function dashboardPage() {
       });
       this.syncURL(q);
       try {
-        const r = await fetch('/partials/report?' + q.toString());
+        const r = await fetch('/partials/report?' + q.toString(), { signal: request.signal });
         if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()));
         const html = await r.text();
+        if (pendingRequest !== request) return;
         const container = document.getElementById('report-container');
         if (container) container.innerHTML = html;
       } catch (e) {
-        this.errorMsg = e.message;
+        if (pendingRequest === request) this.errorMsg = e.message;
       } finally {
-        this.loading = false;
+        if (pendingRequest === request) this.loading = false;
       }
     },
 
