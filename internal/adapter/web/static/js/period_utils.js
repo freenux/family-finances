@@ -16,29 +16,56 @@ function defaultPeriodKey(granularity) {
 // 给定粒度 + periodKey，返回偏移后的 key；-1 = 上期
 function shiftPeriodKey(granularity, key, delta) {
   if (granularity === 'year') {
-    const y = parseInt(key, 10);
-    if (isNaN(y)) return null;
-    return String(y + delta);
+    const y = parseInt(key, 10) + delta;
+    return y >= 1 && y <= 9999 ? String(y) : null;
   }
   if (granularity === 'quarter') {
-    const m = /^(\d{4})Q([1-4])$/.exec(key);
+    const m = /^(\d{1,4})Q([1-4])$/.exec(key);
     if (!m) return null;
     let y = parseInt(m[1], 10);
     let q = parseInt(m[2], 10) + delta;
     while (q > 4) { q -= 4; y += 1; }
     while (q < 1) { q += 4; y -= 1; }
-    return y + 'Q' + q;
+    return y >= 1 && y <= 9999 ? y + 'Q' + q : null;
   }
   if (granularity === 'month') {
-    const m = /^(\d{4})-(\d{1,2})$/.exec(key);
+    const m = /^(\d{1,4})-(\d{1,2})$/.exec(key);
     if (!m) return null;
     let y = parseInt(m[1], 10);
     let mo = parseInt(m[2], 10) + delta;
     while (mo > 12) { mo -= 12; y += 1; }
     while (mo < 1)  { mo += 12; y -= 1; }
-    return y + '-' + String(mo).padStart(2, '0');
+    return y >= 1 && y <= 9999 ? monthPeriodKey(y, mo) : null;
   }
   return null;
+}
+
+function monthPeriodKey(year, month) {
+  return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0');
+}
+
+function periodPicker() {
+  return {
+    draftKind: 'month',
+    draftYear: '',
+    draftQuarter: 1,
+    draftMonth: 1,
+
+    openPicker(kind, key) {
+      const [year, slot = 1] = key.split(/[Q-]/).map(Number);
+      this.draftKind = kind;
+      this.draftYear = year;
+      this.draftMonth = kind === 'quarter' ? (slot - 1) * 3 + 1 : slot;
+      this.draftQuarter = Math.ceil(this.draftMonth / 3);
+      this.$refs.periodDialog.showModal();
+    },
+
+    draftPeriodKey() {
+      if (this.draftKind === 'month') return monthPeriodKey(this.draftYear, this.draftMonth);
+      if (this.draftKind === 'quarter') return this.draftYear + 'Q' + this.draftQuarter;
+      return String(this.draftYear);
+    },
+  };
 }
 
 // 把后端的 Period.Type（'monthly'/'quarterly'/'annual'）映射到前端 granularity（'month'/'quarter'/'year'）

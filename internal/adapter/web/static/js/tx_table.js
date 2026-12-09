@@ -2,6 +2,7 @@
 // 首屏通过 SSR 嵌入的 #data-transactions / #data-categories bootstrap，
 // 周期切换时 GET /api/transactions 刷新 rows。依赖 period_utils.js。
 function txTable() {
+  let pendingRequest;
   const txData = JSON.parse(document.getElementById('data-transactions').textContent || '[]');
   const catData = JSON.parse(document.getElementById('data-categories').textContent || '[]');
   const ruleEl = document.getElementById('data-rule');
@@ -95,18 +96,16 @@ function txTable() {
       if (q.has('member'))   this.memberFilter = q.get('member');
     },
 
-    setGranularity(g) {
-      if (this.granularity === g) return;
-      this.granularity = g;
-      this.periodKey = defaultPeriodKey(g);
+    jumpToPeriod(kind, key) {
+      if (this.granularity === kind && this.periodKey === key) return;
+      this.granularity = kind;
+      this.periodKey = key;
       this.fetchTransactions();
     },
 
     shiftPeriod(delta) {
       const next = shiftPeriodKey(this.granularity, this.periodKey, delta);
-      if (!next) return;
-      this.periodKey = next;
-      this.fetchTransactions();
+      if (next) this.jumpToPeriod(this.granularity, next);
     },
 
     // apiParams 后端 /api/transactions 认得的参数，只有这几个
@@ -134,19 +133,22 @@ function txTable() {
     },
 
     async fetchTransactions() {
+      pendingRequest?.abort();
+      const request = new AbortController();
+      pendingRequest = request;
       this.loading = true;
       this.errorMsg = '';
       const q = this.apiParams();
       this.syncURL();
       try {
-        const r = await fetch('/api/transactions?' + q.toString());
+        const r = await fetch('/api/transactions?' + q.toString(), { signal: request.signal });
         if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()));
         const data = await r.json();
-        this.rows = data.transactions || [];
+        if (pendingRequest === request) this.rows = data.transactions || [];
       } catch (e) {
-        this.errorMsg = e.message;
+        if (pendingRequest === request) this.errorMsg = e.message;
       } finally {
-        this.loading = false;
+        if (pendingRequest === request) this.loading = false;
       }
     },
 
