@@ -174,3 +174,37 @@ func (r *stubRuleRepo) DeleteRule(context.Context, string) error {
 
 var _ port.TransactionRepo = (*captureTransactionRepo)(nil)
 var _ port.CategoryRuleRepo = (*stubRuleRepo)(nil)
+
+func TestImportSalaryOptIn(t *testing.T) {
+	tests := []struct {
+		name, category string
+		include, want  bool
+	}{
+		{"默认跳过", "工资", false, false},
+		{"精确匹配工资", "工资", true, true},
+		{"精确匹配工资收入", "工资收入", true, true},
+		{"不猜测转账", "转账", true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &captureTransactionRepo{}
+			bill := strings.Replace(minimalAlipayCSV(), ",工资,公司,", ","+tt.category+",公司,", 1)
+			_, err := NewImportBill(repo, &stubRuleRepo{}).Execute(context.Background(), ImportBillInput{Source: domain.SourceAlipay, Account: domain.AccountWife, IncludeSalary: tt.include, Reader: gb18030Reader(bill)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, row := range repo.rows {
+				if row.Tx.Direction == domain.DirectionIncome {
+					found = true
+					if row.Tx.CategoryID != "income.salary.wife" || row.Tx.Status != domain.TxStatusConfirmed {
+						t.Fatalf("工资未按归属确认: %+v", row.Tx)
+					}
+				}
+			}
+			if found != tt.want {
+				t.Fatalf("工资入账 = %t; want %t", found, tt.want)
+			}
+		})
+	}
+}

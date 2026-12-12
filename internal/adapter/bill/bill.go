@@ -5,6 +5,7 @@ package bill
 import (
 	"errors"
 	"io"
+	"strings"
 
 	"family-finances/internal/domain"
 )
@@ -27,4 +28,13 @@ func ParserFor(src domain.Source) (Parser, bool) {
 		return &wechatParser{}, true
 	}
 	return nil, false
+}
+
+func deferredPayment(method string) bool {
+	for _, s := range []string{"信用卡", "贷记卡", "花呗", "分付", "白条"} {
+		if strings.Contains(method, s) {
+			return true
+		}
+	}
+	return false
 }

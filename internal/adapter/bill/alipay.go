@@ -35,9 +35,9 @@ func (p alipayParser) Parse(r io.Reader) ([]domain.RawBillRow, error) {
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 
 	var (
-		rows       []domain.RawBillRow
-		inData     bool
-		headerIdx  = make(map[string]int)
+		rows      []domain.RawBillRow
+		inData    bool
+		headerIdx = make(map[string]int)
 	)
 
 	for scanner.Scan() {
@@ -131,6 +131,7 @@ func parseAlipayRow(cols []string, idx map[string]int) (domain.RawBillRow, error
 		Direction:        direction,
 		TransactionNo:    txNo,
 		PlatformCategory: get("交易分类"),
+		DeferredPayment:  deferredPayment(get("收/付款方式")),
 		RawRow:           strings.Join(cols, ","),
 	}, nil
 }

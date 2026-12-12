@@ -71,8 +71,19 @@ func CalcGoalProgress(g FinancialGoal, now time.Time, snapshot map[string]int64)
 	p := GoalProgress{CurrentFen: g.CurrentAmountFen}
 	if len(g.LinkedCodes) > 0 && snapshot != nil {
 		var sum int64
+		// 合并后的科目同时兼容旧目标和旧快照，两个旧科目同时勾选时只计一次。
+		linked := map[string]bool{}
 		for _, code := range g.LinkedCodes {
-			sum += snapshot[code]
+			// 已有拆分数据时保留老目标单独关联的份额。
+			if _, ok := snapshot[code]; !ok {
+				code = CombinedCode(code)
+			}
+			linked[code] = true
+		}
+		for code, n := range snapshot {
+			if linked[code] {
+				sum += n
+			}
 		}
 		p.CurrentFen = sum
 		p.FromLinked = true

@@ -47,11 +47,12 @@
   </label>
 
   <div class="full" style="color:var(--muted);font-size:12px;line-height:1.7">
-    解析时会自动：<br>
+    <label><input type="checkbox" name="include_salary" value="1"> 同时导入平台分类为「工资」或「工资收入」的收入</label>
+    其他收入默认跳过。已手填同一笔工资时，请勿勾选。<br>
     · 过滤非"交易成功/支付成功/已转账"的行<br>
     · 跳过支付宝"亲友代付/转账红包"、微信"充值/提现"等中性交易<br>
     · 按数据库分类规则尝试分类，未命中的记为<strong>待处理</strong>，可在列表页就地改<br>
-    · 以 (来源 + 交易单号) 去重，重复上传不会产生副本
+    · 以 (来源 + 账户归属 + 交易单号) 去重，重复上传不会产生副本
   </div>
 
   <div class="form-actions">

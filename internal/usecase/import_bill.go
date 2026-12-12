@@ -30,17 +30,18 @@ func (uc *ImportBill) WithTrigger(f func()) *ImportBill {
 }
 
 type ImportBillInput struct {
-	Source   domain.Source
-	Account  domain.Account
-	Member   string // 成员标注（可空）
-	Filename string
-	Reader   io.Reader
+	Source        domain.Source
+	Account       domain.Account
+	Member        string // 成员标注（可空）
+	Filename      string
+	Reader        io.Reader
+	IncludeSalary bool
 }
 
 // Execute 解析账单 → 本地规则分类 → 批量入库（事务内去重）。
 // 未命中分类的行以 status=pending_review + category_id=NULL 落地，等 LLM 或人工处理。
 // "应跳过"的支出行（转账/中性交易等）以 status=excluded 落地，方便人工恢复。
-// 收入行暂不导入。
+// 收入默认跳过，用户可选择导入平台明确标注为工资的收入。
 func (uc *ImportBill) Execute(ctx context.Context, in ImportBillInput) (port.ImportResult, error) {
 	parser, ok := bill.ParserFor(in.Source)
 	if !ok {
@@ -75,12 +76,15 @@ func (uc *ImportBill) ExecuteWithParser(ctx context.Context, in ImportBillInput,
 		pendingCat     int
 	)
 	for _, r := range rawRows {
-		if r.Direction == domain.DirectionIncome {
-			skippedInvalid++
-			continue
-		}
-
 		catID, skip, _ := ClassifyByCustomRules(r, customRules)
+		if r.Direction == domain.DirectionIncome {
+			if !in.IncludeSalary || (r.PlatformCategory != "工资" && r.PlatformCategory != "工资收入") {
+				skippedInvalid++
+				continue
+			}
+			catID = "income.salary." + string(in.Account)
+			skip = false
+		}
 		status := domain.TxStatusConfirmed
 		if skip {
 			status = domain.TxStatusExcluded
@@ -104,6 +108,7 @@ func (uc *ImportBill) ExecuteWithParser(ctx context.Context, in ImportBillInput,
 				Direction:        r.Direction,
 				Status:           status,
 				CategoryID:       catID,
+				DeferredPayment:  r.DeferredPayment,
 				RawRow:           r.RawRow,
 				CreatedAt:        now,
 				UpdatedAt:        now,

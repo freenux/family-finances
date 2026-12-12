@@ -33,6 +33,14 @@ func (h *Handler) renderGoals(w http.ResponseWriter, r *http.Request, errMsg str
 	}
 	var assetCatalog []domain.AssetAccount
 	for _, a := range domain.AssetCatalog {
+		switch a.Code {
+		case "asset.mmf", "asset.wealth":
+			continue
+		case domain.Cash:
+			a.Name = "现金及活期（含货币基金）"
+		case domain.Deposit:
+			a.Name = "定期存款及银行理财"
+		}
 		if a.Group == "asset" {
 			assetCatalog = append(assetCatalog, a)
 		}

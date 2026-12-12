@@ -140,6 +140,7 @@ func parseWechatRow(cols []string, idx map[string]int) (domain.RawBillRow, error
 		Direction:        direction,
 		TransactionNo:    txNo,
 		PlatformCategory: get("交易类型"),
+		DeferredPayment:  deferredPayment(get("支付方式")),
 		RawRow:           strings.Join(cols, " | "),
 	}, nil
 }
