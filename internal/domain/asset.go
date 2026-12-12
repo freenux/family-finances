@@ -25,6 +25,7 @@ var AssetCatalog = []AssetAccount{
 	{"asset.house", "自住房产（估值）", "asset", 9},
 	{"liability.mortgage", "房贷余额", "liability", 10},
 	{"liability.consumer", "信用卡/消费贷", "liability", 11},
+	{Car, "家庭用车（估值）", "asset", 12},
 }
 
 // AssetCodeSet 返回目录中所有合法 code 的集合，用于校验。

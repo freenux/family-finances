@@ -25,13 +25,17 @@ type AssetChange struct {
 	Amounts  []int64
 	Paid     [][]bool
 	Overseas int64
+	Plans    domain.AssetPlans
+	Preview  bool
 }
 
 type QuarterView struct {
 	domain.AssetQuarter
-	Version string
-	History []NetWorthPoint
-	Closed  bool
+	Version      string
+	History      []NetWorthPoint
+	Closed       bool
+	PendingPlans []string
+	Changes      NetChanges
 }
 
 func quarterVersion(q domain.AssetQuarter) string {
@@ -58,6 +62,9 @@ func (s *AssetSnapshotService) Quarter(ctx context.Context, label string, change
 		if change == nil {
 			return nil, nil, nil
 		}
+		if change.Preview && change.Action != "plan" {
+			return nil, nil, AssetInputError("仅支持预览资产计划")
+		}
 		if q.Frozen {
 			return nil, nil, AssetInputError("已确认的快照不能修改")
 		}
@@ -69,6 +76,9 @@ func (s *AssetSnapshotService) Quarter(ctx context.Context, label string, change
 		}
 		view.AssetQuarter = q
 		view.Version = quarterVersion(q)
+		if change.Preview {
+			return nil, nil, nil
+		}
 		if !q.Frozen {
 			return &q, nil, nil
 		}
@@ -83,6 +93,8 @@ func (s *AssetSnapshotService) Quarter(ctx context.Context, label string, change
 	if err != nil {
 		return QuarterView{}, err
 	}
+	view.PendingPlans = pendingPlans(view.AssetQuarter)
+	view.Changes = netChanges(view.AssetQuarter)
 	if change == nil {
 		snaps, err := s.repo.ListAll(ctx)
 		if err != nil {
@@ -123,6 +135,17 @@ func loadQuarter(p domain.Period, in port.QuarterInput) (domain.AssetQuarter, er
 		previous = maps.Clone(in.Base.Values)
 	}
 	q.Previous = previous
+	if q.Manual == nil {
+		q.Manual = map[string]domain.Balance{}
+		// 一期草稿只有已核对的期末余额。
+		for _, code := range planCodes {
+			if q.Checked[code] {
+				q.Manual[code] = q.Values[code]
+			}
+		}
+	} else {
+		q.Manual = maps.Clone(q.Manual)
+	}
 	if in.Current != nil {
 		q.Legacy = true
 		q.Frozen = true
@@ -133,7 +156,28 @@ func loadQuarter(p domain.Period, in port.QuarterInput) (domain.AssetQuarter, er
 		return q, nil
 	}
 	if in.Previous != nil {
-		if in.Saved != nil && q.Base != in.Previous.Period {
+		if in.Saved == nil {
+			carryPlans(&q, in.Base, p)
+		} else if q.Base != in.Previous.Period {
+			// 补录了更近的快照，保留已填写的计划参数，重新核对估值。
+			if q.Plans.House != nil {
+				delete(q.Checked, domain.House)
+			}
+			if q.Plans.Car != nil {
+				delete(q.Checked, domain.Car)
+			}
+			// 原计划使用的本金或公积金可能已经变化。保留旧基数供用户核对。
+			for code, active := range map[string]bool{
+				domain.Mortgage: q.Plans.Debt != nil,
+				domain.Pension:  q.Plans.Fund != nil,
+				domain.Deposit:  q.Plans.Bank != nil,
+				domain.Car:      q.Plans.Car != nil,
+			} {
+				if _, manual := q.Manual[code]; active && !manual && in.Saved.Previous[code] != previous[code] {
+					q.Manual[code] = in.Saved.Previous[code]
+					q.ReviewBasis = true
+				}
+			}
 			delete(q.Checked, domain.Cash)
 			delete(q.Checked, domain.Equity)
 		}
@@ -153,8 +197,8 @@ func loadQuarter(p domain.Period, in port.QuarterInput) (domain.AssetQuarter, er
 		return q, err
 	}
 	q.Flows = flows
-	recalculate(&q)
-	return q, nil
+	err = recalculate(&q)
+	return q, err
 }
 
 // 全口径现金流。已确认工资按成员和月份优先于计划，消费按支付方式排除未还的信用消费。
@@ -209,7 +253,10 @@ func cashFlows(p domain.Period, groups []port.CashGroup) (domain.CashFlows, erro
 	return f, nil
 }
 
-func recalculate(q *domain.AssetQuarter) {
+func recalculate(q *domain.AssetQuarter) error {
+	if err := calculatePlans(q); err != nil {
+		return err
+	}
 	f := q.Flows
 	old := q.Estimate
 	q.Estimate = q.Opening
@@ -223,6 +270,7 @@ func recalculate(q *domain.AssetQuarter) {
 			}
 		}
 		q.Estimate[i] += q.Salary[i] + f.Income[i] - f.Wechat[i] - f.Alipay[i] - f.Special[i] - f.Other[i] - q.Transfer[i]
+		q.Estimate[i] += q.Impact.Receipts[i] + q.Impact.Withdrawals[i] - q.Impact.Payments[i]
 	}
 	if old != q.Estimate {
 		delete(q.Checked, domain.Cash)
@@ -237,12 +285,26 @@ func recalculate(q *domain.AssetQuarter) {
 		}
 		q.Values[domain.Equity] = stock
 	}
+	return nil
 }
 
 const maxBalance int64 = 999_999_999_999
 
 func applyChange(q *domain.AssetQuarter, c AssetChange, closed bool) error {
+	if c.Action == "undo" {
+		if (c.Code != domain.House || q.Plans.House == nil) && (c.Code != domain.Car || q.Plans.Car == nil) {
+			return AssetInputError("没有可撤销的估值")
+		}
+		delete(q.Checked, c.Code)
+		return recalculate(q)
+	}
+	if c.Action == "plan" || c.Action == "remove" {
+		return changePlan(q, c)
+	}
 	if c.Action == "archive" {
+		if len(pendingPlans(*q)) != 0 {
+			return AssetInputError("请先核对房车估值和到期存款")
+		}
 		if !closed {
 			return AssetInputError("季度结束后才能归档，草稿已保留")
 		}
@@ -303,10 +365,20 @@ func applyChange(q *domain.AssetQuarter, c AssetChange, closed bool) error {
 			q.Overseas = c.Overseas
 		}
 		q.Values[c.Code] = domain.Balance{pair[0], pair[1]}
+		switch c.Code {
+		case domain.House:
+			q.Plans.House = nil
+		case domain.Car:
+			q.Plans.Car = nil
+		}
+		for _, code := range planCodes {
+			if code == c.Code {
+				q.Manual[code] = q.Values[code]
+			}
+		}
 		q.Checked[c.Code] = true
 	default:
 		return AssetInputError("不支持的更新操作")
 	}
-	recalculate(q)
-	return nil
+	return recalculate(q)
 }

@@ -148,3 +148,92 @@ func TestAssetQuarterIntegration(t *testing.T) {
 		t.Fatalf("下季继承或边界不正确: %+v", next)
 	}
 }
+
+func TestAssetPlansIntegration(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "plans.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err = sqlite.Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	repo := sqlite.NewAssetSnapshotRepo(db)
+	svc := usecase.NewAssetSnapshotService(repo)
+	h := handler.New(handler.Deps{AssetSvc: svc, Log: slog.Default()})
+	router := chi.NewRouter()
+	router.Put("/api/assets/{period}", h.SaveAssetSnapshot)
+	read := func(label string) usecase.QuarterView {
+		t.Helper()
+		v, err := svc.Quarter(ctx, label, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	v := read("2024Q4")
+	put := func(command string, status int) usecase.QuarterView {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		body := fmt.Sprintf(`{"version":%q,%s}`, v.Version, command)
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/assets/"+v.Period, strings.NewReader(body)))
+		if rec.Code != status {
+			t.Fatalf("%s 状态 = %d; want %d, %s", command, rec.Code, status, rec.Body.String())
+		}
+		var next usecase.QuarterView
+		if status == 200 {
+			if err := json.Unmarshal(rec.Body.Bytes(), &next); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return next
+	}
+	apply := func(cmd string) {
+		t.Helper()
+		v = put(cmd, 200)
+		if got := read(v.Period); got.Version != v.Version {
+			t.Fatalf("重新读取 %s 后草稿被改变", cmd)
+		}
+	}
+	const house = `"action":"plan","code":"asset.house","plans":{"House":{"Method":"estimate","Area":12345,"Unit":12345}}`
+	preview := put(house+`,"preview":true`, 200)
+	if preview.Values[domain.House].Total() != 1523990 || read(v.Period).Version != v.Version {
+		t.Fatal("预览未正确四舍五入到分，或更改了草稿")
+	}
+	put(house+`,"address":"test"`, 400)
+	apply(house)
+	apply(`"action":"undo","code":"asset.house"`)
+	if v.Values[domain.House].Total() != 0 || len(v.PendingPlans) != 1 {
+		t.Fatal("撤销估值后未恢复原余额")
+	}
+	apply(house)
+	apply(`"action":"plan","code":"asset.car","plans":{"Car":{"Year":2021,"Method":"manual","Manual":30000,"Annual":1200,"Km":45000}}`)
+	apply(`"action":"balance","code":"asset.deposit","amounts":[50000,0]`)
+	apply(`"action":"balance","code":"liability.mortgage","amounts":[60000,60000]`)
+	put(`"action":"plan","code":"liability.mortgage","plans":{"Debt":{"Kind":"equal","Months":12,"Extra":3000}}`, 400)
+	apply(`"action":"opening","amounts":[30000,30000]`)
+	apply(`"action":"plan","code":"liability.mortgage","plans":{"Debt":{"Kind":"equal","Months":12,"Extra":3000}}`)
+	apply(`"action":"plan","code":"asset.pension","plans":{"Fund":{"A":2000,"B":1000,"Draw":500,"Offset":2000}}`)
+	apply(`"action":"plan","code":"asset.deposit","plans":{"Bank":{"Due":"2024-12-31","Principal":50000,"Months":2,"Rate":120,"Mode":"renew"}}`)
+	apply(`"action":"balance","code":"asset.cash","amounts":[10000,10000]`)
+	apply(`"action":"balance","code":"asset.equity_cn","amounts":[0,0]`)
+	apply(`"action":"archive"`)
+	snap, err := repo.GetByPeriod(ctx, v.Period)
+	if err != nil || snap.Data[domain.Car] != 30000 || snap.NetWorth != 1523990+30000+50100+20000+6500-87000 {
+		t.Fatalf("归档合计不符: %+v %v", snap, err)
+	}
+	put(`"action":"remove","code":"asset.deposit"`, 400)
+	v = read("2025Q1")
+	if v.Plans.Bank.Due != "2025-02-28" || v.Plans.Bank.Principal != 50100 || v.Impact.Gain != 0 || len(v.PendingPlans) != 3 || v.Plans.Debt.Months != 9 || v.Plans.Debt.Extra != 0 || v.Plans.Fund.Draw != 0 || v.Plans.Fund.Offset != 0 || v.Impact.Contribution != 9000 {
+		t.Fatalf("续存、估值待办或计划继承有误: %+v", v)
+	}
+	put(`"action":"archive"`, 400)
+	apply(`"action":"remove","code":"asset.deposit"`)
+	if v.Values[domain.Deposit].Total() != 50100 {
+		t.Fatal("移除提醒不应减少存款余额")
+	}
+	if got := read("2025Q2"); got.Plans.Debt != nil || got.Plans.Fund != nil || got.Values[domain.Mortgage].Total() != 87000 {
+		t.Fatal("跨季缺档时不能自动套用三个月的房贷计划")
+	}
+}

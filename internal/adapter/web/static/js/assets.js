@@ -74,7 +74,7 @@
   let state = JSON.parse(document.querySelector('#asset-book').textContent);
   let member = -1,
     hidden = false,
-    historyPage = false,
+    tab = 'home',
     toastTimer;
   const period = state.Period;
   const firstMonth = (Number(period.at(-1)) - 1) * 3 + 1;
@@ -93,14 +93,17 @@
   const next = (step) => shiftPeriodKey('quarter', period, step);
   const gotoQuarter = (q) => location.assign('/assets?period=' + encodeURIComponent(q));
 
-  async function save(action, payload = {}) {
+  async function request(action, payload = {}) {
     const response = await fetch('/api/assets/' + period, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, version: state.Version, ...payload }),
     });
     if (!response.ok) throw Error((await response.text()).slice(0, 160));
-    state = await response.json();
+    return response.json();
+  }
+  async function save(action, payload = {}) {
+    state = await request(action, payload);
     if (state.Frozen) history.push([period, total(rows())]);
     render();
   }
@@ -124,6 +127,12 @@
     `<div class="between ${cls}"><span>${label}</span><b>${value}</b></div>`;
   function status(i) {
     if (state.Legacy) return '<span class="chip old">历史合计</span>';
+    const key = planKey(catalog[i].Code);
+    if (pending().includes(catalog[i].Code)) return '<span class="chip wait">待确认</span>';
+    if (key && state.Plans[key] && ['Debt', 'Fund', 'Bank'].includes(key))
+      return (
+        '<span class="chip ok">' + (key === 'Bank' && !state.Impact.Due ? '已设提醒' : '按计划') + '</span>'
+      );
     if (checked(i)) return '<span class="chip ok">已核对</span>';
     return i < 2
       ? `<span class="chip wait">${i ? '待更新' : '待核对'}</span>`
@@ -151,7 +160,7 @@
     const n = [0, 1].filter(checked).length;
     return `<section class="panel trans"><div class="between"><h2>季度核对</h2><span class="count">${state.Frozen ? '已归档' : n + ' / 2'}</span></div>
  <div class="progress"><i style="width:${n * 50}%"></i></div>
- <p>${state.Frozen ? '快照已锁定，可在历史快照中查看。' : n === 2 ? (state.Closed ? '两项均已完成，请确认季度快照。' : '核对已完成，季度结束后可归档。') : '请核对现金和股票，其他科目可在明细中修改。'}</p>
+ <p>${state.Frozen ? '快照已锁定，可在历史快照中查看。' : n === 2 && pending().length ? '请核对估值和到期存款。' : n === 2 ? (state.Closed ? '两项均已完成，请确认季度快照。' : '核对已完成，季度结束后可归档。') : '请核对现金和股票，其他科目可在明细中修改。'}</p>
  ${['核对现金余额', '更新股票市值'].map((label, i) => button('edit:' + i, `<span class="flex"><span class="circle">${icon(checked(i) ? 'done' : 'circle', 18)}</span>${label}</span><small>${checked(i) ? '已核对' : i ? '手动填写' : '流水推算'} ${icon('right', 14)}</small>`, 'task ' + (checked(i) ? 'done' : ''))).join('')}</section>`;
   }
   function chart(net) {
@@ -181,6 +190,187 @@
  }
  </section>`;
   }
+  const plans = assetPlanEditor({ panel, modal, request, save, finish, quick, button, money, delta, line });
+  const planKey = (code) => Object.keys(plans.codes).find((k) => plans.codes[k] === code);
+  const pending = () => state.PendingPlans || [];
+  const ready = () => checked(0) && checked(1) && !pending().length;
+  const value = (k) => plans.amount(state, k);
+  const prev = (k) => sum(state.Previous[plans.codes[k]] || []);
+  function card(k) {
+    const v = state.Plans[k],
+      house = k === 'House',
+      used = v && state.Checked[plans.codes[k]],
+      locked = state.Frozen;
+    const caption = hidden
+      ? '档案已隐藏'
+      : !v
+        ? locked
+          ? '仅保留余额'
+          : house
+            ? '填写面积和参考单价'
+            : '按车龄和里程推算折旧'
+        : house
+          ? v.Area / 100 + ' ㎡ · ' + money(v.Unit) + '/㎡'
+          : plans.cars[v.Model] +
+            ' · ' +
+            (Number(period.slice(0, 4)) - v.Year) +
+            ' 年 · ' +
+            v.Km.toLocaleString('zh-CN') +
+            ' 公里';
+    const method = { manual: '手动估值', old: '沿用原值', estimate: house ? '参考估值' : '折旧估值' };
+    const price =
+      v && !used
+        ? v.Method === 'manual'
+          ? v.Manual
+          : v.Method === 'old'
+            ? plans.start(state, k)
+            : state.Impact[k]
+        : value(k);
+    const label = locked ? '查看详情' : v ? '编辑档案' : '设置估值';
+    const action = locked && !v ? 'edit:' + catalog.findIndex((a) => a.Code === plans.codes[k]) : 'plan:' + k;
+    return `<article class="valuation">
+      <button class="illustration" data-do="${action}" aria-label="查看${plans.titles[k]}"><img src="/static/img/asset-${house ? 'home' : 'car'}.svg" alt=""><span class="chip ${used ? 'ok' : ''}">${used ? '已确认' : v ? method[v.Method] : locked ? '已归档' : '选填'}</span></button>
+      <div class="body"><div class="between"><h3>${house ? '自住房产' : '家庭用车'}</h3>${button(action, label, 'link')}</div>
+      <p class="caption">${caption}</p>
+      <div class="between"><b class="value">${money(price)}</b><span class="change">${validBase ? delta(price - prev(k)) : ''}</span></div>
+      <small>${v && !used ? '待确认 · 已计入 ' + money(value(k)) : validBase ? baseName + ' 估值 ' + money(prev(k)) : '首次记录'}</small>
+      <div class="between foot">${button(action, '估值依据 ' + icon('right', 13), 'link')}${locked ? '<small>已归档</small>' : used ? button('undo:' + k, '撤销采用', 'use') : button(v ? 'use:' + k : action, v ? '采用估值' : '开始估值', 'use')}</div>
+      </div></article>`;
+  }
+  function updates() {
+    const d = state.Plans.Bank,
+      locked = state.Frozen;
+    const plan = (k) => {
+      const loan = k === 'Debt',
+        v = state.Plans[k];
+      const info = v
+        ? loan
+          ? (v.Kind === 'fixed' ? '等额本息' : '等额本金') + ' · 已推算 ' + state.Impact.Parts.length + ' 期'
+          : 'Husband + Wife · 3 个月'
+        : locked
+          ? '已归档'
+          : '设置计划';
+      const action =
+        locked && !v ? 'edit:' + catalog.findIndex((a) => a.Code === plans.codes[k]) : 'plan:' + k;
+      return `<button data-do="${action}" class="between plan"><span class="flex"><span class="iconbox ${loan ? '' : 'teal'}">${icon(loan ? 'house' : 'shield', 21)}</span>
+      <span><b>${loan ? '房贷余额' : '公积金及养老金'}</b><small>${info}</small></span></span>
+      <span class="flex"><span class="num">${money(value(k))}<small>${loan ? '本金减少 ' + money(state.Impact.Principal) : validBase ? '余额变化 ' + delta(value(k) - prev(k)) : '本季缴存 ' + money(state.Impact.Contribution)}</small></span>${icon('right', 15)}</span></button>`;
+    };
+    const n = pending().length;
+    const bankInfo = !d
+      ? '与银行理财合计 ' + money(value('Bank'))
+      : hidden
+        ? '档案已隐藏'
+        : d.Due +
+          ' · ' +
+          (d.Mode === 'pending'
+            ? state.Impact.Due
+              ? '待选择去向'
+              : '已设置提醒'
+            : plans.modes[d.Mode] + ' · 利息 ' + money(state.Impact.Gain));
+    return `<div class="stack"><section class="panel pad">
+      <div class="between section-head"><h2>估值与到期${n ? '<span class="counter">' + n + ' 项待确认</span>' : ''}</h2>${button('detail', '资产明细 ' + icon('right', 13), 'link')}</div>
+      <div class="pair">${card('House')}${card('Car')}</div>
+      <div class="maturity between"><div class="flex"><span class="iconbox gold">${icon('bank', 22)}</span><div><h3>定期存款到期 ${d ? money(d.Principal) : ''}</h3>
+      <small>${bankInfo}</small></div></div>
+      ${button(locked && !d ? 'edit:2' : 'plan:Bank', locked ? '查看详情' : !d ? '设置到期' : d.Mode === 'pending' ? '选择去向' : '更改去向', 'use')}</div>
+      </section>
+      <section class="panel pad"><div class="between section-head"><h2>按计划更新</h2><small>已保存的计划计入本季余额</small></div>
+      ${plan('Debt')}${plan('Fund')}</section></div>`;
+  }
+  function summary(net, debt, eye) {
+    const contours = Array.from(
+      { length: 24 },
+      (_, i) => `<path d="M${358 + i * 6} -25 C${150 + i * 7} 37 ${435 - i * 3} 132 ${137 + i * 9} 240"/>`,
+    ).join('');
+    return `<section class="panel night">
+      <svg class="contour" viewBox="0 0 375 220" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#c5c9ff" opacity=".19" stroke-width=".8">${contours}</g></svg>
+      <div class="between"><span class="flex">家庭净资产 ${eye}</span><span class="mini">${state.Frozen ? '已归档' : '快照草稿'}</span></div>
+      <div class="hero-num money" aria-live="polite">${money(net).replace('¥', '<span>¥</span>')}</div>
+      <div class="flex"><small>${validBase ? '较 ' + baseName : '首次记录'}</small><b>${validBase ? delta(net - baseline) : ''}</b></div>
+      <div class="stats"><div><small>总资产</small><b>${money(net + debt)}</b></div><div><small>总负债</small><b>${money(debt)}</b></div></div></section>`;
+  }
+  function factors(net, detailed = false) {
+    const n = state.Changes,
+      x = state.Impact;
+    const head = `<div class="between section-head"><h2>净资产变化</h2>${detailed ? '<small>' + baseName + ' → ' + period + '</small>' : button('analysis', '查看分析 ' + icon('right', 13), 'link')}</div>`;
+    if (!validBase || state.Legacy)
+      return (
+        '<section class="panel pad">' +
+        head +
+        '<p class="muted">' +
+        (state.Legacy ? '旧快照没有保存计算依据。' : '首次记录作为基准，下季开始分析变化。') +
+        '</p></section>'
+      );
+    const items = [
+      ['收支结余', n.Surplus, '实收工资和其他收入减去日常及专项支出，扣除计划中已标记的重复流水。'],
+      ['投资损益', n.Investment, '股票市值变化减净转入，另计到期利息 ' + money(x.Gain) + '。'],
+      ['公积金缴存', n.Contributions, '含个人和单位缴存。'],
+      ['房贷利息', n.LoanInterest, '归还本金 ' + money(x.Principal) + '，资产与负债同步减少。'],
+      ['房产估值变化', n.House, '本次房产余额减上次余额。', 'House'],
+      ['车辆估值变化', n.Car, '本次车辆余额减上次余额。', 'Car'],
+      ['现金校准', n.Calibration, '实际活期余额减系统推算值。'],
+      ['其他余额变化', n.Other, '包括手动调整的存款、公积金、黄金和负债。'],
+    ];
+    const max = Math.max(1, ...items.map((x) => Math.abs(x[1])));
+    const bars = items
+      .filter((item, i) => i < 6 || item[1])
+      .map(
+        ([
+          label,
+          num,
+          why,
+          k,
+        ]) => `<div class="bar"><div class="between"><span>${label}</span><b>${pending().includes(plans.codes[k]) ? '<small>待确认</small>' : delta(num)}</b></div>
+      <div class="rail"><i class="${num < 0 ? 'minus' : ''}" style="width:${hidden ? 0 : (100 * Math.abs(num)) / max}%"></i></div>${detailed && !hidden ? '<small>' + why + '</small>' : ''}</div>`,
+      )
+      .join('');
+    return `<section class="panel pad ${detailed ? 'detail' : ''}">${head}${bars}
+      <div class="conclusion">${hidden ? '金额已隐藏' : (pending().length ? '未确认的估值与到期收益暂不计入。' : '') + '剔除房车估值变化后，净资产变化 ' + delta(net - baseline - n.House - n.Car) + '。'}</div>
+      ${detailed ? line('本期净变化', delta(net - baseline), 'summary-link') : ''}</section>`;
+  }
+  function analysis(net) {
+    const x = state.Impact,
+      p = state.Plans;
+    const items = [
+      ['房贷本金', x.Principal, '可用资金与房贷本金同步减少。'],
+      [
+        '定期本金转入活期',
+        p.Bank?.Mode === 'cash' ? p.Bank.Principal : 0,
+        '定期减少、现金增加，只有利息计入收益。',
+      ],
+      ['公积金提取', p.Fund?.Draw || 0, '提取额从公积金转入活期。'],
+      ['股票净转入', sum(state.Transfer), '投资损益已扣除净转入。'],
+    ];
+    return `<div class="stack">${factors(net, true)}${
+      state.Legacy
+        ? ''
+        : `<section class="panel pad"><h2>哪些变化不影响净资产？</h2>
+      ${items.map(([name, n, why]) => `<details class="breakdown"><summary>${name}　${money(n)}</summary><p>${why}</p></details>`).join('')}</section>`
+    }</div>`;
+  }
+  function scenario() {
+    return `<section class="panel pad"><h2>房价变化试算</h2><p class="muted">只看影响，不改动快照。</p>
+ <label class="between summary-link">房价变化 <b id="shift">−5%</b></label>
+ <input aria-label="房价变化" type="range" min="-20" max="20" value="-5" id="slider" ${hidden ? 'disabled' : ''}>
+ <div class="between small"><span>−20%</span><span>0%</span><span>+20%</span></div>
+ <div class="box" id="projection">${projection(-5)}</div></section>`;
+  }
+  function projection(pct) {
+    const d = Math.sign(pct) * Number((BigInt(value('House')) * BigInt(Math.abs(pct)) + 50n) / 100n);
+    return (
+      line('净资产变化', delta(d)) +
+      line('试算后净资产', money(total(rows()) + d)) +
+      line('试算后房产净值', money(value('House') + d - value('Debt')))
+    );
+  }
+  app.addEventListener('input', (e) => {
+    if (e.target.id !== 'slider') return;
+    const pct = Number(e.target.value);
+    document.querySelector('#shift').textContent = (pct > 0 ? '+' : '') + pct + '%';
+    document.querySelector('#projection').innerHTML = projection(pct);
+  });
+
   function render() {
     const data = rows(),
       net = total(data),
@@ -188,12 +378,12 @@
       locked = state.Frozen;
     document
       .querySelectorAll('#asset-page nav button')
-      .forEach((b) => b.classList.toggle('active', b.dataset.do === (historyPage ? 'history' : 'home')));
+      .forEach((b) => b.classList.toggle('active', b.dataset.do === tab));
     const eye = button('eye', icon(hidden ? 'hide' : 'eye', 19), 'eye').replace(
       '<button',
       '<button aria-label="' + (hidden ? '显示金额' : '隐藏金额') + '"',
     );
-    if (historyPage) {
+    if (tab === 'history') {
       app.innerHTML = `<div class="between title"><div class="flex"><h1>历史快照</h1>${eye}</div>${button('home', '返回总览')}</div>
  <section class="panel trans"><div class="between"><h2>已确认的季度</h2><small>家庭净资产</small></div>
 
@@ -211,19 +401,28 @@
  }</section>`;
       return;
     }
-    app.innerHTML = `<div class="between title"><div class="flex"><h1>家庭资产</h1><span class="period">
+    app.innerHTML = `<div class="between title"><div class="flex"><h1>${{ home: '家庭资产', detail: '资产明细', analysis: '变化分析' }[tab]}</h1><span class="period">
  ${button('goto:' + next(-1), '◀', 'small')} ${period} ${button('goto:' + next(1), '▶', 'small')}</span></div>
- <div class="actions">${locked ? button('history', '历史快照') + button('view', '查看快照', 'btn primary') : button('import', icon('import') + '导入账单') + button('quick', (checked(0) && checked(1) ? (state.Closed ? '确认快照' : '查看草稿') : '快速更新') + icon('arrow'), 'btn primary')}</div></div>
- <section class="hero">${landscape}
+ <div class="actions">${locked ? button('history', '历史快照') + button('view', '查看快照', 'btn primary') : button('import', icon('import') + '导入账单') + (ready() ? '' : button('view', '预览快照')) + button('quick', (ready() ? (state.Closed ? '确认快照' : '查看草稿') : '快速更新') + icon('arrow'), 'btn primary')}</div></div>
+ ${
+   tab === 'detail'
+     ? `<section class="hero">${landscape}
  <div class="flex">家庭净资产 ${eye}<span class="chip">${locked ? '已确认' : '快照草稿'}</span></div>
  <div class="money">${money(net).replace('¥', '<span>¥</span>')}</div>
- <div class="flex totals"><div><small>总资产</small><strong>${money(net + debt)}</strong></div><div><small>总负债</small><strong>${money(debt)}</strong></div><div><small>${validBase ? '较 ' + baseName + ' 变化' : '净资产变化'}</small><strong>${validBase ? delta(net - baseline) : '—'}</strong></div></div></section>
+ <div class="flex totals"><div><small>总资产</small><strong>${money(net + debt)}</strong></div><div><small>总负债</small><strong>${money(debt)}</strong></div><div><small>${validBase ? '较 ' + baseName + ' 变化' : '净资产变化'}</small><strong>${validBase ? delta(net - baseline) : '—'}</strong></div></div></section>`
+     : ''
+ }
 
+ ${!locked && state.ReviewBasis ? '<p class="note hint">已有更新的历史快照。当前计划仍使用原草稿中的基数，请在资产明细中核对。</p>' : ''}
  ${state.Legacy ? '<p class="note hint">历史快照仅保留家庭合计，个人份额未分配。</p>' : ''}
  ${!locked && !validBase ? `<div class="note hint inline">${state.Opening.some(Boolean) ? '已设置期初活期余额。' : '尚无更早的快照，请设置期初活期余额。'}其他资产可在明细中补齐。${button('opening', '设置期初余额', 'link')}</div>` : ''}
  ${!locked && validBase && state.Base !== next(-1) ? `<p class="note hint">上季没有快照。自 ${state.Base} 末起汇总已确认流水，未归档季度的手动调整不计入，请核对余额。</p>` : ''}
  ${!locked && state.Flows.Pending ? `<p class="note hint">${state.Flows.Pending} 笔待审核流水尚未计入，确认后将重新推算现金。 <a href="/transactions?period=${period}&type=quarterly">查看流水</a></p>` : ''}
- <div class="columns">${table(data)}<aside>${progress()}${chart(net)}</aside></div>`;
+ ${
+   tab === 'detail'
+     ? `<div class="columns">${table(data)}<aside>${progress()}${chart(net)}</aside></div>`
+     : `<div class="layout">${tab === 'analysis' ? analysis(net) : updates()}<aside class="stack">${summary(net, debt, eye)}${tab === 'analysis' ? scenario() : progress() + factors(net)}</aside></div>`
+ }`;
   }
   function notify(message) {
     clearTimeout(toastTimer);
@@ -274,7 +473,7 @@
   function live(calc, signed = false) {
     const form = panel.querySelector('form');
     form.oninput = () => {
-      const el = form.querySelector('.note');
+      const el = form.querySelector('div.note');
       form.querySelector('.err').textContent = '';
       try {
         el.innerHTML = calc(amounts(form, signed));
@@ -285,13 +484,17 @@
     form.oninput();
   }
   function quick() {
-    if (!checked(0)) edit(0, true);
+    if (pending().length) plans.edit(state, planKey(pending()[0]), true);
+    else if (!checked(0)) edit(0, true);
     else if (!checked(1)) edit(1, true);
     else review();
   }
-  function edit(i, wizard = false) {
+  function edit(i, wizard = false, backToPlan = '') {
     const { Name: name, Code: code } = catalog[i],
-      v = rows()[i];
+      key = planKey(code);
+    const planned = key && state.Plans[key];
+    const adjust = planned && ['Bank', 'Debt', 'Fund'].includes(key) && !state.Frozen;
+    const v = adjust ? state.Manual[code] || previous[i] : rows()[i];
     if (state.Frozen) {
       modal(
         name,
@@ -316,9 +519,12 @@
           ['专项支出', f.Special],
           ['转入投资资产', state.Transfer],
         ].map(([k, a]) => [k, a.map((x) => -x)]),
+        ['房贷活期扣款', state.Impact.Payments.map((x) => -x)],
+        ['公积金提取', state.Impact.Withdrawals],
+        ['到期转入', state.Impact.Receipts],
         ['预计余额', state.Estimate],
       ];
-      top = `<p>含活期、余额宝和零钱通。仅扣已确认的支出。早期账单的信用消费、未记录的还款等，请用实际余额校准。</p>
+      top = `<p>含活期、余额宝和零钱通。仅扣已确认的支出。已勾选计入流水的计划不重复调整活期。缺失或部分重复的收支请用实际余额校准。</p>
  <div class="box"><div class="between"><b>现金变化</b>${button('salary', '工资计划 ' + icon('right', 13), 'link')}</div>
  ${flowsTable.map(([label, values], k) => line(label, k > 0 && k < flowsTable.length - 1 ? delta(sum(values)) : money(sum(values)), k === flowsTable.length - 1 ? 'sum' : '')).join('')}
  ${sum(f.Credit) ? `<small>已识别信用消费 ${money(sum(f.Credit))}，未扣活期。</small>` : ''}
@@ -334,6 +540,16 @@
     } else
       top = `<p>填写两人各自的份额，共同持有的部分请勿重复填写。</p>
  <div class="between">${baseName}合计 ${money(sum(previous[i]))}${carry}</div>`;
+    if (key && !backToPlan)
+      top +=
+        (adjust
+          ? '<p class="note">以下为计划执行前的余额。保存后会重新计算计划。当前季末余额 ' +
+            money(value(key)) +
+            '。</p>'
+          : planned
+            ? '<p class="note">手动填写份额将替换本季估值档案。</p>'
+            : '') + button('plan:' + key, plans.titles[key] + ' ' + icon('right', 14), 'link');
+    if (backToPlan) top += '<p class="note">请填写计划执行前的两人余额。保存后返回计划设置。</p>';
     if (v[2]) top += '<p>旧快照中有 ' + money(v[2]) + ' 未分配。请填写两人的完整余额以替换家庭合计。</p>';
     modal(
       heading,
@@ -349,7 +565,8 @@
           amounts: amountsPair,
           overseas: Number(whole) * 100 + Number(part.padEnd(2, '0')),
         });
-        if (wizard) quick();
+        if (backToPlan) plans.edit(state, backToPlan);
+        else if (wizard) quick();
         else finish(name + '已保存到草稿');
       },
       wizard && i === 1 ? button('first', '上一步') : '',
@@ -425,21 +642,22 @@
   function review() {
     const data = rows(),
       locked = state.Frozen;
-    if (!locked && (!checked(0) || !checked(1))) return quick();
+    const incomplete = !locked && !ready();
     const canArchive = !locked && state.Closed;
     modal(
-      locked ? '季度快照 · ' + period : '3 / 3　核对季度快照',
-      `<p>${locked ? '已确认的快照仅供查看。' : canArchive ? '请核对 ' + period + ' 季末余额，归档后将锁定。' : '当季尚未结束，已保存草稿。季度结束后可归档。'}</p>
+      locked ? '季度快照 · ' + period : incomplete ? '季度快照预览' : '3 / 3　核对季度快照',
+      `<p>${locked ? '已确认的快照仅供查看。' : incomplete ? '尚有项目待核对。未采用的推算值不计入快照。' : canArchive ? '请核对 ' + period + ' 季末余额，归档后将锁定。' : '当季尚未结束，已保存草稿。季度结束后可归档。'}</p>
  ${!locked && state.Flows.Pending ? `<p class="down">尚有 ${state.Flows.Pending} 笔待审核流水未计入，归档后补录不会改写本季快照。</p>` : ''}
  <div class="box">${data.map((v, i) => line(catalog[i].Name + (locked ? '' : '　' + status(i)), money(sum(v)))).join('')}
  ${line('家庭净资产', money(total(data)), 'sum')}</div>
- ${state.Legacy ? '' : `<div class="note">现金校准差额　${delta(sum(data[0]) - sum(state.Estimate))}${validBase ? '<br>投资损益　' + delta(sum(data[1]) - sum(previous[1]) - sum(state.Transfer)) : ''}</div>`}`,
-      canArchive ? '确认并归档' : '',
+ ${state.Legacy ? '' : `<div class="note">现金校准差额　${delta(sum(data[0]) - sum(state.Estimate))}${validBase ? '<br>投资损益　' + delta(state.Changes.Investment) : ''}</div>`}`,
+      incomplete ? '继续核对' : canArchive ? '确认并归档' : '',
       async () => {
+        if (incomplete) return quick();
         await save('archive');
         finish(period + ' 快照已归档');
       },
-      locked ? '' : button('second', '上一步') + button('close', '返回总览'),
+      locked ? '' : (incomplete ? '' : button('second', '上一步')) + button('close', '返回总览'),
     );
   }
   function setValues(values) {
@@ -457,15 +675,17 @@
     const [action, n] = target.dataset.do.split(':');
     if (
       hidden &&
-      ['edit', 'opening', 'transfer', 'goto', 'view', 'salary', 'quick', 'import'].includes(action)
+      !['home', 'detail', 'analysis', 'history', 'member', 'eye', 'close', 'tip'].includes(action)
     ) {
       notify('金额已隐藏，请先点击眼睛图标显示金额');
       return;
     }
     switch (action) {
       case 'home':
+      case 'detail':
+      case 'analysis':
       case 'history':
-        historyPage = action === 'history';
+        tab = action;
         render();
         break;
       case 'member':
@@ -488,6 +708,41 @@
       case 'second':
         edit(1, true);
         break;
+      case 'basis':
+        edit(
+          catalog.findIndex((a) => a.Code === plans.codes[n]),
+          false,
+          n,
+        );
+        break;
+      case 'plan':
+        plans.edit(state, n);
+        break;
+      case 'undo':
+      case 'use':
+      case 'remove': {
+        const code = plans.codes[n];
+        const perform = async () => {
+          if (action === 'use') await save('plan', { code, plans: { [n]: state.Plans[n] } });
+          else await save(action, { code });
+          finish(plans.titles[n] + (action === 'use' ? '已采用' : action === 'undo' ? '已撤销' : '已移除'));
+        };
+        if (action === 'remove')
+          modal(
+            '移除' + plans.titles[n],
+            '<p>本季将恢复计划执行前的余额。已归档的快照不受影响。</p>',
+            '确认移除',
+            perform,
+          );
+        else {
+          target.disabled = true;
+          perform().catch((err) => {
+            target.disabled = false;
+            notify(err.message);
+          });
+        }
+        break;
+      }
       case 'edit':
         edit(Number(n));
         break;
