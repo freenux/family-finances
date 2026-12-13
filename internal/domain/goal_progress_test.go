@@ -123,3 +123,25 @@ func TestDueWithinYearsPrefersTargetYM(t *testing.T) {
 		t.Fatal("DueWithinYears() = true; want false")
 	}
 }
+
+func TestGoalCombinedBalances(t *testing.T) {
+	tests := []struct {
+		name  string
+		codes []string
+		data  map[string]int64
+		want  int64
+	}{
+		{"旧目标使用新合计", []string{"asset.wealth"}, map[string]int64{"asset.deposit": 350}, 350},
+		{"两个旧科目只计一次", []string{"asset.deposit", "asset.wealth"}, map[string]int64{"asset.deposit": 350}, 350},
+		{"旧快照仍有单独的理财余额", []string{"asset.wealth"}, map[string]int64{"asset.deposit": 300, "asset.wealth": 50}, 50},
+		{"保留海外份额", []string{"asset.equity_global"}, map[string]int64{"asset.equity_cn": 300, "asset.equity_global": 50}, 50},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := CalcGoalProgress(FinancialGoal{LinkedCodes: tt.codes}, goalNow, tt.data)
+			if got.CurrentFen != tt.want {
+				t.Fatalf("已关联金额 = %d; want %d", got.CurrentFen, tt.want)
+			}
+		})
+	}
+}

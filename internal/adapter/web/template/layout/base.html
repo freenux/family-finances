@@ -11,7 +11,11 @@
   <script src="/static/js/tx_table.js" defer></script>
   <script src="/static/js/stats_page.js" defer></script>
   <script src="/static/js/dashboard_page.js" defer></script>
+  {{if eq .Nav "assets"}}
+  <link rel="stylesheet" href="/static/css/assets.css">
+  <script src="/static/js/asset_plans.js" defer></script>
   <script src="/static/js/assets.js" defer></script>
+  {{end}}
   <script src="/static/js/budget_page.js" defer></script>
   <script src="/static/js/ask_page.js" defer></script>
   <script src="/static/js/csv_import.js" defer></script>
@@ -27,7 +31,7 @@
     <a href="/transactions" class="{{if eq .Nav "transactions"}}active{{end}}">收支流水</a>
     <a href="/cashflow"     class="{{if eq .Nav "dashboard"}}active{{end}}">现金流表</a>
     <a href="/rules"        class="{{if eq .Nav "rules"}}active{{end}}">分类规则</a>
-    <a href="/assets"       class="{{if eq .Nav "assets"}}active{{end}}">资产快照</a>
+    <a href="/assets"       class="{{if eq .Nav "assets"}}active{{end}}">家庭资产</a>
     <a href="/profile"      class="{{if eq .Nav "profile"}}active{{end}}">画像</a>
     <a href="/buckets"      class="{{if eq .Nav "buckets"}}active{{end}}">四笔钱</a>
     <a href="/goals"        class="{{if eq .Nav "goals"}}active{{end}}">目标</a>

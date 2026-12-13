@@ -504,3 +504,9 @@ func (stubRuleRepo) SetRuleActive(context.Context, string, bool) error     { ret
 func (stubRuleRepo) DeleteRule(context.Context, string) error              { return nil }
 
 var _ port.CategoryRuleRepo = stubRuleRepo{}
+
+func (r *stubAssetRepo) WithQuarter(_ context.Context, p domain.Period, fn port.QuarterUpdate) error {
+	r.askedPeriods = append(r.askedPeriods, p.Label)
+	_, _, err := fn(port.QuarterInput{})
+	return err
+}

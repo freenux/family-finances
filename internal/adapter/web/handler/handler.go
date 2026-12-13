@@ -1028,11 +1028,12 @@ func (h *Handler) ImportSubmit(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 
 	res, err := h.importBill.Execute(r.Context(), usecase.ImportBillInput{
-		Source:   src,
-		Account:  acc,
-		Member:   strings.TrimSpace(r.FormValue("member")),
-		Filename: header.Filename,
-		Reader:   file,
+		Source:        src,
+		IncludeSalary: r.FormValue("include_salary") == "1",
+		Account:       acc,
+		Member:        strings.TrimSpace(r.FormValue("member")),
+		Filename:      header.Filename,
+		Reader:        file,
 	})
 	if err != nil {
 		h.log.Error("import", "err", err)

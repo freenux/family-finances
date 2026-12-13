@@ -19,6 +19,7 @@
     </div>
     <div class="flex-row" style="gap:14px;align-items:center">
       {{template "period_bar" .}}
+      <a class="btn secondary" href="/assets" :href="'/assets?period=' + (granularity === 'month' ? periodKey.slice(0,4) + 'Q' + Math.ceil(Number(periodKey.slice(5)) / 3) : granularity === 'year' ? periodKey+'Q4' : periodKey)">核对资产</a>
       <a class="btn" href="/imports">＋ 导入账单</a>
     </div>
   </div>

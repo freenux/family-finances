@@ -33,61 +33,31 @@
 - 网页验证用 playwright(禁 curl);新代码带 table-driven 测试;`go test ./...`、`go build ./cmd/server` 必须通过。
 - 视觉:完全沿用 `app.css` 既有 class(kpi-grid/section/ledger/btn/badge/form-grid 等),原型 `prototypes/p0.html` 是版式基准,可按需在 app.css 追加少量样式。
 
-## 3. M1-1 资产快照页 `/assets`
+## 3. 家庭资产 `/assets`
 
-### 领域模型(internal/domain/asset.go)
+`AssetSnapshotService.Quarter` 负责生成草稿、按操作更新和确认快照。金额单位为分。成员顺序为 Husband、Wife。第三个余额只保留历史快照中未分配的家庭合计。首次编辑该项时由用户填写两人的完整份额。
 
-```go
-type AssetAccount struct { Code, Name, Group string; Sort int } // Group: "asset" | "liability"
-
-// 科目目录为代码内常量(不进 categories 表——categories 与交易/规则耦合,资产科目无交易语义)。
-// 权益细分为境内/海外/黄金,为 M2 长期桶内配置诊断预留,避免日后迁移数据。
-var AssetCatalog = []AssetAccount{
-  {"asset.cash",          "现金及活期存款", "asset", 1},
-  {"asset.mmf",           "货币基金(余额宝/零钱通)", "asset", 2},
-  {"asset.deposit",       "定期存款", "asset", 3},
-  {"asset.wealth",        "银行理财/债券基金", "asset", 4},
-  {"asset.equity_cn",     "境内股票及偏股基金", "asset", 5},
-  {"asset.equity_global", "海外权益(QDII等)", "asset", 6},
-  {"asset.gold",          "黄金及另类", "asset", 7},
-  {"asset.pension",       "公积金/养老金账户", "asset", 8},
-  {"asset.house",         "自住房产(估值)", "asset", 9},
-  {"liability.mortgage",  "房贷余额", "liability", 10},
-  {"liability.consumer",  "信用卡/消费贷", "liability", 11},
-}
-
-type AssetSnapshot struct {
-  ID string; Period string; SnapshotDate time.Time
-  Data map[string]int64 // code -> 分;只允许 AssetCatalog 中的 code,未知 code 保存时报错
-  NetWorth int64        // 资产合计 − 负债合计,usecase 计算后冗余存列
-}
-```
-
-### 存储
-
-复用已有表 `asset_snapshots(id, period UNIQUE, snapshot_date, data TEXT, net_worth, created_at)`;`data` 存 JSON 对象 `{"asset.cash":5800000,...}`(单位分)。
-
-- port:`AssetSnapshotRepo { Upsert(ctx, *AssetSnapshot) error; GetByPeriod(ctx, period string) (*AssetSnapshot, error); ListByPeriodAsc(ctx, limit int) ([]*AssetSnapshot, error) }`
-- 实现:`internal/infrastructure/sqlite/asset_snapshot_repo.go`,Upsert 用 `INSERT ... ON CONFLICT(period) DO UPDATE`。
-
-### 用例(internal/usecase/asset_snapshot.go)
-
-- `SaveSnapshot(ctx, period string, data map[string]int64)`:校验 period(仅季度)与 code 白名单 → 计算 NetWorth → Upsert。
-- `SnapshotView(ctx, period)`:返回当季快照(可为空)、上一季快照(供"从上季复制"与环比)、近 12 季净值序列 `[]{Period, NetWorth}`。
-
-### HTTP 与页面
+- `asset_quarters` 保存季度草稿及归档时的核对依据。只有归档时才向 `asset_snapshots` 写入家庭汇总。原有快照只读。
+- 使用最近一期已确认的季末余额。跨度超过一个季度时，汇总从该季末到目标季末的已确认流水。工资计划只补目标季度中已勾选到账且没有工资流水的月份。中间季度未归档的手动调整不带入。
+- 现金推算采用全口径。已识别的信用消费单列。投资净转入同时扣减现金、增加股票本金。校准差额不产生流水。
+- 现金及货币基金、定期及银行理财、股票及基金按组显示。海外权益可选填，归档时从合计中拆出，供配置分析使用。
+- `WithQuarter` 在同一数据库事务中读取余额和流水，校验版本并写入。数据变化时返回 409。归档前需完成现金、股票、待确认的房车估值及本季到期存款核对，且季度已经结束。
 
 | 路由 | 说明 |
 |---|---|
-| `GET /assets?period=2026Q2` | 整页;period 缺省 = 当前季度 |
-| `PUT /api/assets/{period}` | body `{"data":{"asset.cash":5800000,...}}`,保存并返回 `{net_worth, totals}` |
-| `GET /api/assets/{period}/prev` | 返回上季 data,前端"从上季复制"用 |
+| `GET /assets?period=2026Q2` | 默认上一个完整季度，页面嵌入草稿或归档结果和历史净值 |
+| `PUT /api/assets/{period}` | 传入 `version` 和 `action`，返回更新后的季度及新版本。旧版直接覆盖整表的请求不再接受 |
+| `GET /api/assets/{period}/prev` | 兼容读取上一季度的已确认科目合计 |
 
-页面 `pages/assets.html`(版式对照 `prototypes/p0.html` ①):KPI 四卡(总资产/总负债/净资产/环比)+ 左侧可编辑科目表(按 Group 分组、小字显示 code)+ 右侧净值 SVG 曲线。数据经 `{{rawJSON}}` 嵌入,交互放 `static/js/assets.js`(Alpine 组件,参考 `tx_table.js` 风格):就地编辑重算合计、保存按钮调 PUT、曲线悬停 tooltip。
+基础操作包括 `opening`、`salary`、`transfer`、`balance`、`archive`。除归档外均传入 `amounts` 两个整数。工资另传 `paid` 三行两列布尔值，科目更新另传 `code`。股票可传 `overseas` 表示总市值中的海外权益。
 
-### 验收
+### 资产计划与净资产变化
 
-录入两个季度快照 → 曲线两点、环比正确;同季重复保存为覆盖;非法 code / 非季度 period 返回 400;`go test`:NetWorth 计算、code 校验、Upsert 幂等(table-driven)。
+- `action=plan` 按 `code` 更新 `plans` 中对应的一项。五项分别为 House、Car、Debt、Fund、Bank。传入 `preview=true` 只试算。撤销采用用 `undo`，移除计划用 `remove`。各操作都校验版本。
+- 复用 `asset_quarters.payload`。Manual 保留计划执行前的手填余额，Plans 保存参数，Impact 保存计算依据。每次从 Manual 或最近一次归档重算。归档快照只保存科目合计，新增的 `asset.car` 计入家庭净资产，不计入可投资资产。
+- 金额用分，年利率和年折旧率用基点，面积用百分之一平方米。房贷按剩余本金逐月计算，提前还本发生在最后一次月供后。按原份额分配房车估值和房贷，新估值无原份额时默认均分。公积金缴存按人，冲抵和提取均摊。已计入流水的金额不会重复调整现金。
+- 连续季度继承房车参数、房贷剩余期数、公积金月缴及未到期或续存的提醒。提前还款、冲抵、提取和流水标记不跨季。跨季缺档时沿用余额，重新填写计划。
+- Changes 将净资产变动拆分为收支结余、投资损益（含到期利息）、公积金缴存、房贷利息、房产和车辆估值、现金校准与其他余额变化。房贷本金、存款本金和提取只改变余额分布。
 
 ## 4. M1-2 AI 季/年财报 `/reports`
 

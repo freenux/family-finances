@@ -274,6 +274,7 @@ var _ port.SpecialProjectRepo = (*fakeSpecialProjectRepo)(nil)
 // ---- fakeAssetSnapshotRepo ----
 
 type fakeAssetSnapshotRepo struct {
+	quarter  port.QuarterInput
 	byPeriod map[string]domain.AssetSnapshot
 }
 
@@ -456,3 +457,19 @@ var (
 	_ port.FinancialGoalRepo   = (*fakeProfileRepo)(nil)
 	_ port.InsurancePolicyRepo = (*fakeProfileRepo)(nil)
 )
+
+func (f *fakeAssetSnapshotRepo) WithQuarter(ctx context.Context, p domain.Period, fn port.QuarterUpdate) error {
+	in := f.quarter
+	in.Current, _ = f.GetByPeriod(ctx, p.Label)
+	draft, snap, err := fn(in)
+	if err != nil {
+		return err
+	}
+	if draft != nil {
+		f.quarter.Saved = draft
+	}
+	if snap != nil {
+		return f.Upsert(ctx, snap)
+	}
+	return nil
+}

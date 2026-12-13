@@ -13,11 +13,11 @@ import (
 
 // AssetSnapshotService 资产快照录入与查询（/assets 页面用例）
 type AssetSnapshotService struct {
-	repo port.AssetSnapshotRepo
+	repo port.AssetBookRepo
 	now  func() time.Time
 }
 
-func NewAssetSnapshotService(repo port.AssetSnapshotRepo) *AssetSnapshotService {
+func NewAssetSnapshotService(repo port.AssetBookRepo) *AssetSnapshotService {
 	return &AssetSnapshotService{repo: repo, now: time.Now}
 }
 

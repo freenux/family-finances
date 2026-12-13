@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>家庭资产 · 第二期季度更新</title>
+<style>
+:root{color-scheme:light;--ink:#132643;--sub:#63728a;--line:#e6eaf2;--violet:#533afd;--wash:#f1efff;--green:#087954;--pink:#bf3758;--paper:#fff;--soft:#f6f8fc;--round:16px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:14px/1.55 "SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:var(--soft)}
+button,input,select{color:inherit;font:inherit}
+button{border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;padding:0;white-space:nowrap;transition:background .15s,color .15s}
+button:hover{color:var(--violet)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #998dff;outline-offset:2px}
+svg{display:block;flex-shrink:0}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px;font-weight:630;letter-spacing:-.8px}
+h2{font-size:17px;font-weight:610}
+small,.small{font-size:12px;color:var(--sub)}
+.wrap{width:min(1160px,94%);margin:auto}
+.flex,.between,.brand,nav,.rowtitle,.actions{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+header{background:white;border-bottom:1px solid var(--line)}
+header .wrap{min-height:66px}
+.brand{font-weight:650;font-size:18px;letter-spacing:-.4px}
+.brand b{background:linear-gradient(135deg,#8175ff,#452ce5);color:white;border-radius:10px;width:32px;height:32px;display:grid;place-items:center;box-shadow:0 3px 7px #513aea25}
+nav{margin-right:auto;margin-left:40px;gap:32px}
+nav button{height:66px;position:relative;color:#51617a;font-weight:500}
+nav .active{color:var(--violet);font-weight:600}
+nav .active:after{content:"";position:absolute;bottom:0;width:100%;height:3px;background:var(--violet);border-radius:3px}
+.reset{color:var(--sub);font-size:13px}
+.tag,.chip{display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:3px 9px;font-size:12px;white-space:nowrap;background:var(--wash);color:#5841d4;font-weight:500}
+.tag{background:#f1f4fa;color:#556785}
+.title{margin:27px 0 20px}
+.title .flex{gap:14px}
+.period{font-size:14px;color:var(--sub);letter-spacing:.2px;border-left:1px solid #d4dae6;padding-left:14px}
+.btn{background:white;border:1px solid #dce1ec;border-radius:30px;font-weight:540;min-height:40px;padding:0 18px;box-shadow:0 1px 2px #1a2a5110}
+.btn:hover{border-color:#b4aafa;background:#f8f7ff}
+.primary{color:white;background:var(--violet);border-color:transparent;box-shadow:0 3px 7px #533afd20}
+.primary:hover{background:#4126e0;color:white}
+.panel,.hero{background:white;border:1px solid var(--line);border-radius:var(--round);box-shadow:0 2px 5px #20336804;overflow:hidden}
+.up{color:var(--green)}.down{color:var(--pink)}
+.chip.wait{color:#986015;background:#fff4e0}
+.chip.ok{color:#08704c;background:#e6f7ef}
+.chip.old{color:#627189;background:#f2f4f8}
+.chip:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.hero .chip:before{display:none}
+.link{color:var(--violet);font-size:13px;font-weight:500}
+footer{display:flex;justify-content:center;gap:6px;align-items:center;padding:22px 0 34px;font-size:12px;color:var(--sub)}
+dialog{padding:0;width:min(554px,96%);border:none;border-radius:20px;box-shadow:0 20px 80px #12255232;color:var(--ink);max-height:94%;overscroll-behavior:contain}
+dialog::backdrop{background:#10234c57;backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+dialog form{padding:24px 26px;display:grid;gap:17px}
+dialog h2{font-size:20px}
+dialog p{color:var(--sub);font-size:13px}
+dialog .close{border-radius:50%;height:30px;width:30px;background:var(--soft)}
+dialog .actions{justify-content:flex-end;margin-top:3px;flex-wrap:wrap}
+.box{border-radius:12px;background:var(--soft);padding:12px 15px}
+.box .between,.list .between{padding:5px 0}
+.box b{font-weight:550}
+.box .sum{border-top:1px solid #dfe5ef;margin-top:6px;padding-top:11px;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-size:13px;display:block}
+input[type=number]{display:block;margin-top:5px;width:100%;padding:10px 12px;border:1px solid #ccd4e3;border-radius:9px;font-size:16px;min-width:0;background:white}
+input[type=checkbox]{accent-color:var(--violet);width:16px;height:16px;vertical-align:middle;margin-right:6px}
+.note{border-radius:10px;background:#f2f1ff;color:#493cb2;padding:11px 14px;font-size:13px}
+.err{font-size:13px;color:var(--pink)}
+.err:empty{display:none}
+#notice{position:fixed;z-index:3;bottom:18px;left:50%;transform:translateX(-50%);background:#152847;color:white;padding:12px 20px;border-radius:10px;width:max-content;max-width:92%;pointer-events:none}
+#notice:empty{display:none}
+:root{--gap:20px}
+main{padding-bottom:4px}
+nav button{font-size:14px}
+.title{flex-wrap:wrap}
+.title h1{font-size:27px}
+.title .period{font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(315px,1fr);gap:var(--gap);align-items:start}
+.stack{display:grid;gap:var(--gap);min-width:0}
+.pad{padding:22px}
+.section-head{margin-bottom:17px;gap:8px;flex-wrap:wrap}
+.section-head h2{display:flex;align-items:center;gap:9px}
+.counter{font-size:13px;border-radius:6px;background:var(--wash);color:var(--violet);padding:1px 8px}
+.muted{color:var(--sub)}
+.track{display:flex;gap:5px}
+.track i{height:5px;width:29px;background:#e6eaf2;border-radius:4px}
+.track .on{background:var(--violet)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.valuation{border:1px solid var(--line);border-radius:13px;overflow:hidden;min-width:0}
+.illustration{position:relative;display:block;width:100%;height:145px;overflow:hidden}
+.illustration svg{width:100%;height:100%;transition:transform .45s}
+.illustration:hover svg{transform:scale(1.025)}
+.illustration .chip{position:absolute;top:12px;left:12px;background:#ffffffe8;box-shadow:0 1px 6px #1c275010}
+.body{padding:16px 17px}
+h3{font-size:16px;font-weight:600}
+.body .caption{font-size:12px;color:var(--sub);margin:2px 0 14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.value{font-size:24px;font-weight:610;letter-spacing:-.65px;line-height:1.35}
+.change{font-weight:500;font-size:13px}
+.body .between{gap:4px;flex-wrap:wrap}
+.body .foot{padding-top:13px;margin-top:14px;border-top:1px solid var(--line)}
+.use{font-size:13px;min-height:34px;color:var(--violet);background:var(--wash);border-radius:22px;padding:6px 14px;font-weight:550}
+.use:hover{background:#e4deff}
+.iconbox{display:grid;place-items:center;color:#5142c5;background:#eeebff;border-radius:11px;width:42px;height:42px;flex:none}
+.teal{color:#0d816f;background:#dff6f0}
+.gold{color:#a86a1d;background:#fff1da}
+.maturity{margin-top:16px;padding:16px 17px;border-radius:13px;border:1px solid var(--line);flex-wrap:wrap}
+.maturity h3{font-size:14px}
+.maturity .flex,.plan .flex{gap:13px}
+.maturity small,.plan small{display:block;font-size:12px;margin-top:3px}
+.plan{width:100%;padding:15px 0;text-align:left;white-space:normal;gap:10px;border-top:1px solid var(--line)}
+.plan:last-child{padding-bottom:0}
+.plan .num{text-align:right;font-size:15px}
+.plan .num small{font-weight:400}
+.plan b,.num{font-weight:560}
+.plan .flex:last-child{flex-shrink:0}
+.night{position:relative;background:linear-gradient(125deg,#19235c 5%,#37327e 64%,#5046b9);color:white;border:none;padding:24px;isolation:isolate}
+.night .contour{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+.night small,.night .muted{color:#d1d9ff}
+.night button:hover{color:white}
+.night .hero-num{font-size:clamp(23px,2.5vw,33px);letter-spacing:-1px;line-height:1.32;margin:12px 0 6px;font-weight:600;overflow-wrap:anywhere}
+.night .hero-num span{font-size:.78em;padding-right:4px}
+.night .up{color:#91f0d3}.night .down{color:#ffb7c4}
+.night .stats{display:flex;border-top:1px solid #ffffff35;margin-top:21px;padding-top:17px;gap:10px}
+.night .stats div{flex:1}
+.night .stats b{display:block;font-weight:520;font-size:15px}
+.night .mini{background:#ffffff20;border:1px solid #ffffff28;color:#f5f6ff;border-radius:6px;padding:3px 7px;font-size:12px}
+.switch{display:flex;border-radius:9px;padding:3px;background:var(--soft);gap:2px}
+.switch button{padding:6px 12px;border-radius:7px;font-size:13px;color:var(--sub);flex:1}
+.switch button.selected{color:var(--violet);background:white;box-shadow:0 1px 5px #1d34671a;font-weight:550}
+.bar{margin:16px 0}
+.bar .between{margin-bottom:6px;font-size:13px}
+.rail{border-radius:8px;height:6px;overflow:hidden;background:#f0f3f8}
+.rail i{display:block;height:100%;border-radius:6px;background:#32ac92;transition:width .3s}
+.rail i.minus{background:#e68895}
+.conclusion{padding:13px 15px;background:var(--soft);font-size:13px;border-radius:10px;line-height:1.8;color:#4a5d7b}
+.conclusion b{font-weight:600;color:var(--ink)}
+.full{width:100%}
+.summary-link{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.green{color:var(--green)}
+.balance-row{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;align-items:center;text-align:right;gap:10px;padding:16px 0;border-top:1px solid var(--line)}
+.balance-row>:first-child{text-align:left}
+.balance-row strong{font-weight:580}
+.balance-row .link{justify-self:start;white-space:normal;text-align:left}
+.detail .bar .rail{height:10px}
+.detail .bar .between{font-size:14px}
+.breakdown{padding:14px 0;border-top:1px solid var(--line)}
+.breakdown summary{cursor:pointer}
+.breakdown p{font-size:13px;color:var(--sub);margin-top:8px}
+dialog form{gap:15px}
+dialog .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog .btn{padding:0 16px}
+select{background:white;border-radius:9px;border:1px solid #ccd4e3;width:100%;display:block;margin-top:5px;padding:10px;font-size:15px}
+input[type=radio]{margin:0 4px;flex:none;accent-color:var(--violet)}
+input[type=range]{width:100%;accent-color:var(--violet);padding:0;border:none}
+.choice{display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:11px 13px;border-radius:10px;cursor:pointer;font-size:14px}
+.choice:has(input:checked){border-color:#9283f1;background:#f6f4ff;color:#4f3dc3}
+.choice small{margin-left:auto;text-align:right}
+.choices{display:grid;gap:7px}
+#result{display:grid;gap:12px}
+.preview{font-size:24px;font-weight:610;margin:2px 0 6px;letter-spacing:-.4px}
+.box .between{flex-wrap:wrap;gap:4px}
+.box .between span{color:var(--sub)}
+.box .between b{text-align:right}
+#result summary{font-size:13px;color:var(--violet);cursor:pointer}
+label input[type=checkbox]{margin-left:0}
+.tag{font-size:11px}
+[hidden]{display:none!important}
+@media(max-width:1000px){
+ .layout{grid-template-columns:1fr}
+ .layout>aside{display:contents}
+ .layout>aside .night{grid-row:1;padding:15px 20px;display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:20px}
+ .night .hero-num{grid-column:1;margin:4px 0;font-size:24px}
+ .night .stats{grid-column:2;grid-row:1/4;display:grid;gap:6px;margin:0;padding:0 0 0 18px;border-top:none;border-left:1px solid #ffffff38}
+ .night .stats div{display:flex;justify-content:space-between;align-items:center}
+ .night .stats b{font-size:14px}
+
+ nav{gap:17px;margin-left:16px}
+ .title{margin:20px 0 16px}
+ .pad{padding:18px}
+ .illustration{height:155px}
+}
+@media(max-width:650px){
+ :root{--gap:14px}
+ .wrap{width:93%}
+ header .wrap{flex-wrap:wrap;padding-top:12px;gap:0}
+ nav{order:3;width:100%;margin:6px 0 0;justify-content:space-around}
+ nav button{height:42px;font-size:13px}
+ .brand{font-size:16px}.brand b{width:28px;height:28px}
+ .title h1{font-size:23px}
+ .title .actions{width:100%}
+ .title .btn{min-height:38px;flex:1}
+ .title .period{font-size:13px}
+ .pair,.layout>aside{grid-template-columns:1fr;gap:13px}
+ .pad{padding:15px}
+ .layout>aside .night{padding:12px 15px;gap:4px;display:flex;flex-wrap:wrap;justify-content:space-between}
+ .night .between{width:100%;font-size:13px}
+ .night .hero-num{font-size:22px;line-height:1.15}
+ .night .stats{display:none}
+ .night>.flex{font-size:12px;gap:5px}
+ .night>.flex small{font-size:11px}
+ .illustration{height:129px}
+ .body{padding:12px 14px}
+ .body .caption{margin:1px 0 10px}
+ .body .foot{margin-top:11px;padding-top:10px}
+ .maturity{padding:12px}.maturity>.use{width:100%}
+ .plan .flex,.maturity .flex{gap:8px}
+ .plan .num{font-size:13px}
+ .iconbox{width:34px;height:34px}
+ .plan small{font-size:11px}
+ .plan .flex:last-child{gap:4px}
+ .balance-row{grid-template-columns:1fr 1fr;font-size:13px;gap:4px}
+ .balance-row>:nth-child(2){display:none}
+ .balance-row>:last-child{grid-column:2;font-size:12px}
+ .balance-row.small>:last-child{display:none}
+ .switch button{padding:6px 9px}
+ .section-head{margin-bottom:13px}h2{font-size:16px}
+ dialog form{padding:17px;gap:12px}
+ dialog .btn{font-size:13px;padding:0 12px}
+ .choice{padding:10px 7px;font-size:13px}
+ footer{font-size:11px;text-align:center}
+}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:show .2s ease-out}@keyframes show{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<header><div class="wrap between">
+  <div class="brand"><b>财</b>家庭财务</div>
+  <nav aria-label="资产导航"><button data-do="home" class="active">季度更新</button><button data-do="detail">资产明细</button><button data-do="analysis">变化分析</button></nav>
+  <button class="reset" data-do="reset"><span data-icon="reset"></span>重置演示</button>
+</div></header>
+<main class="wrap" id="app"></main>
+<footer><span data-icon="lock"></span>离线试用 · 所有金额与估值均为模拟数据，刷新即重置</footer>
+<dialog aria-labelledby="dialogTitle" id="panel"></dialog>
+<div id="notice" role="status"></div>
+<script>
+const app=document.querySelector('#app'), panel=document.querySelector('#panel');
+const paths={
+ reset:'M3 5v6h6 M3 11a9 9 0 1 1 2 7',
+ lock:'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+ eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+ hide:'M3 3L21 21 M10 5Q17 4 22 12L19 16 M5 8L2 12Q8 21 16 18 M10 10a3 3 0 0 0 4 4',
+ arrow:'M4 12h16m-6-6 6 6-6 6',right:'M9 6l6 6-6 6',close:'M6 6l12 12M18 6 6 18',
+ import:'M4 15v4q0 2 2 2h12q2 0 2-2v-4 M12 3v13 M7 8l5-5 5 5',
+ wallet:'M20 8H5a2 2 0 0 1 0-4h12v4 M3 6v12q0 2 2 2h15V8 M20 12h-5a2 2 0 1 0 0 4h5',
+ chart:'M3 18l7-8 4 4 7-9 M14 5h7v7 M3 21h18',
+ house:'M2 11L12 3l10 8 M5 9v12h5v-7h4v7h5V9',
+ bank:'M2 9l10-6 10 6H2 M5 12v6M12 12v6M19 12v6M3 21h18',
+ stack:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
+ card:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M2 10h20M6 15h4',
+ shield:'M12 2l8 4v6q0 6-8 10-8-4-8-10V6z M8 12l3 3 5-6',
+ circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+ done:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+ calendar:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4'
+};
+function icon(name,size=17){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`}
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon,15));
+const money=n=>hidden?'••••••':(n<0?'−':'')+'¥'+format(n);
+function format(n){
+ const v=Math.abs(n);
+ return Math.floor(v/100).toLocaleString('en-US')+(v%100?'.'+String(v%100).padStart(2,'0'):'');
+}
+const delta=n=>hidden?'••••':n===0?'—':`<span class="${n>0?'up':'down'}">${n>0?'+':''}${money(n)}</span>`;
+const button=(action,label,cls='btn')=>`<button type="button" class="${cls}" data-do="${action}">${label}</button>`;
+const line=(label,value,cls='')=>`<div class="between ${cls}"><span>${label}</span><b>${value}</b></div>`;
+function notify(message){
+ clearTimeout(toastTimer);
+ const toast=document.querySelector('#notice');toast.textContent=message;
+ toastTimer=setTimeout(()=>toast.textContent='',3300);
+}
+function modal(title,body,confirm,submit,back=''){
+ document.querySelector('#notice').textContent='';
+ panel.innerHTML=`<form autocomplete="off"><div class="between"><h2 id="dialogTitle">${title}</h2>${button('close',icon('close'),'close').replace('<button','<button aria-label="关闭"')}</div>
+ ${body}<div class="err" role="alert"></div>
+ <div class="actions">${back||button('close',confirm?'取消':'关闭')}${confirm?`<button type="submit" class="btn primary">${confirm}</button>`:''}</div></form>`;
+ const form=panel.querySelector('form');
+ form.onsubmit=e=>{
+ e.preventDefault();
+ if(!submit)return;
+ try{submit(form)}catch(err){panel.querySelector('.err').textContent=err.message}
+ };
+ if(!panel.open)panel.showModal();
+ panel.scrollTop=0;panel.querySelector('.close').focus({preventScroll:true});
+}
+function finish(msg){
+ panel.close();render();notify(msg);
+}
+// 季度卡片插画。演示离线运行，无外部资源。
+const homeArt=`<svg viewBox="0 0 400 175" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#b5c3fb"/><stop offset=".6" stop-color="#ffe4dd"/><stop offset="1" stop-color="#ffdbad"/></linearGradient>
+<linearGradient id="grass" x2=".2" y2="1"><stop stop-color="#a597e7"/><stop offset="1" stop-color="#7266cd"/></linearGradient>
+<path id="pine" d="M0 0l-7 25h3l-9 25h6l-9 21h14v10h4V71h14L7 50h6L4 25h3Z"/>
+</defs>
+<path fill="url(#dawn)" d="M0 0h400v175H0z"/><circle cx="295" cy="63" r="33" fill="#fff1d1"/><circle cx="295" cy="63" r="42" fill="#fff6db" opacity=".22"/>
+<path fill="#ccc6f0" d="M0 99L69 57l51 25 57-17 65 26 85-13 73-41v138H0Z"/>
+<path fill="#a7a4e3" d="M0 81l72 16 66-19 66 31 93-8 50-23 53-9v106H0Z"/>
+<path fill="#8888ce" d="M0 100q97-20 143 12t165-3l92-14v80H0Z"/>
+<path d="M0 117h400v58H0z" fill="#cfcbff"/><path d="M38 127h57m-72 7h48m11-3h36m199-8h51" stroke="#ffecdc" stroke-width="2"/>
+<path d="M130 46q5-1 9 4 3-5 9-5m-34 13q4 0 6 3 2-4 6-4m201-23q5-1 8 3 3-4 7-4" fill="none" stroke="#6c6bab" stroke-width="1.5"/>
+<g fill="#6361ac"><use href="#pine" transform="translate(97 57) scale(.95)"/><use href="#pine" transform="translate(116 81) scale(.65)"/><use href="#pine" transform="translate(308 72) scale(.8)"/><use href="#pine" transform="translate(335 57) scale(1)"/></g>
+<path fill="url(#grass)" d="M0 160q134-55 400-31v46H0Z"/>
+<g transform="translate(125 34)">
+<path d="M4 48h51l34-38 39 34v53H4Z" fill="#fff4ea"/>
+<path d="M128 40h42v57h-42z" fill="#c9bce2"/>
+<path d="M134 1v22h12V1z" fill="#75649e"/>
+<path d="M36 51L87 4h51l46 47h-59L87 14 49 51Z" fill="#363673"/>
+<path d="M87 4l47 47h50L138 4Z" fill="#565298"/>
+<path d="M-5 52l20-22h42L34 52Z" fill="#535195"/>
+<path d="M-5 52h43v5H-5zM121 51h63v5h-63z" fill="#292d65"/>
+<path d="M68 57h38v36H68zM13 65h27v20H13zM138 62h22v23h-22z" fill="#5f5892"/>
+<path fill="#ffd090" d="M71 60h14v29H71zm18 0h14v29H89zm-73 8h9v14h-9zm12 0h9v14h-9zm112-3h8v17h-8zm11 0h7v17h-7z"/>
+<path d="M79 41a8 8 0 1 1 16 0v6H79Z" fill="#b7acd2"/>
+<path d="M58 93h58v5H58zM52 98h70v4H52z" fill="#f5e5e2"/>
+</g>
+<path d="M188 175q100-20 24-39h17q88 20 13 39" fill="#e9cbd7"/>
+<path d="M0 175v-26q90-15 158 26M400 175v-43q-76 5-122 43" fill="#5956ac"/>
+<g fill="#3f4288"><use href="#pine" transform="translate(372 21) scale(1.65)"/><use href="#pine" transform="translate(343 87) scale(.95)"/><use href="#pine" transform="translate(45 81) scale(1.1)"/><use href="#pine" transform="translate(12 54) scale(1.5)"/></g>
+</svg>`;
+const carArt=`<svg viewBox="0 0 400 175" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="coast" x2=".3" y2="1"><stop stop-color="#9ad7e1"/><stop offset=".52" stop-color="#ddf1ed"/><stop offset="1" stop-color="#fef1ca"/></linearGradient>
+<linearGradient id="paint" x2=".1" y2="1"><stop stop-color="#fff"/><stop offset=".56" stop-color="#f7f7ff"/><stop offset="1" stop-color="#a2b8d4"/></linearGradient>
+<linearGradient id="glass" x2=".2" y2="1"><stop stop-color="#425972"/><stop offset="1" stop-color="#1c3452"/></linearGradient>
+<g id="wheel"><circle r="20" fill="#1b304a"/><circle r="13.5" fill="#8da5b6"/><circle r="11" fill="#405673"/><path stroke="#cbdae3" stroke-width="3" d="M0-12v24m-12-12h24M-9-9L9 9M-9 9L9-9"/><circle r="4" fill="#435777"/></g>
+</defs>
+<path fill="url(#coast)" d="M0 0h400v175H0z"/><circle cx="277" cy="51" r="29" fill="#fff7d8"/>
+<path d="M0 73l73-26 51 20 55-30 66 30 37-6 36 11 82-23v66H0Z" fill="#a3d2d2"/>
+<path d="M0 56l44 8 53 18 40-14 78 14 54-5 46-10 85-21v61H0Z" fill="#78b6be"/>
+<path d="M0 88h400v46H0Z" fill="#bde1e0"/><path d="M253 92h57m-33 5h50M7 95h114" stroke="white" stroke-width="2"/>
+<path d="M0 79l40-11 29 11 37 7-16 12-90 6M400 53l-58 20-37 15 95 11Z" fill="#4d969d"/>
+<g fill="#2f7381"><path d="M365 103l-13-2 9-11-5 1 9-16-5 1 10-20 10 20-5-1 9 16-5-1 9 11-15 2Z"/><path d="M353 105l-16-1 10-14-4 1 7-17 8 17-3-1 8 13Z"/></g>
+<path d="M0 105h400v70H0z" fill="#99c1bd"/><path d="M0 122l400-10v63H0z" fill="#568495"/>
+<path d="M0 127l400-10M2 163l79-3m47-2 123-4m48-2 101-4" stroke="#f1f3d5" stroke-width="3" fill="none"/>
+<ellipse cx="201" cy="144" rx="134" ry="7" fill="#1a4059" opacity=".36"/>
+<g transform="translate(70 58)">
+<path d="M8 54l10-27 49-9 25-13q22-7 69-3 26 0 66 31l22 8 11 12 1 24H5Z" fill="#243955"/>
+<path d="M9 40l56-24Q88 0 121 0h34q24 1 70 33l31 7q12 3 15 25l-5 10-32 4q-1-31-25-30-25 0-25 30H80q0-32-25-30-25 0-25 29L4 74 1 60Z" fill="url(#paint)"/>
+<path d="M39 33l43-21q21-10 68-7 24 1 63 28Z" fill="url(#glass)"/>
+<path d="M130 4l-3 29h9l-1-29M77 12L92 33h6L83 10Z" fill="#c3d2e3"/>
+<path d="M89 12l17 20h14l-17-24M143 6l19 26h13L155 6" fill="#809caa" opacity=".32"/>
+<path d="M49 37l144-1M129 37v34H84M190 36l-8 35h-53" fill="none" stroke="#94aabd"/>
+<path d="M4 50h19l11 5H5Z" fill="#e36161"/><path d="M240 44l26 5 2 6h-18Z" fill="#fcde91"/>
+<path d="M251 62h20v6h-21M82 75h98v5H82" fill="#2f4e65"/>
+<path d="M99 43h10m33 0h10" stroke="#53677b" stroke-width="2.5" stroke-linecap="round"/>
+<use href="#wheel" x="55" y="69"/><use href="#wheel" x="209" y="69"/>
+</g>
+<path d="M0 175l0-31 21 10 7-10 8 12 24 5 12 14M400 175v-28l-19 6-4-11-10 16-31 17" fill="#396f76"/>
+</svg>`;
+
+const B={cash:15000000,stock:30000000,bank:30000000,fund:15000000,house:320000000,car:14000000,debt:124000000};
+const names={cash:'现金及活期',stock:'股票及基金',bank:'定期存款及银行理财',fund:'公积金',house:'自住房产',car:'家庭用车',debt:'房贷余额'};
+const tasks=['house','car','bank'];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const net=a=>sum(Object.keys(B).map(k=>k==='debt'?-a[k]:a[k]));
+const previousNet=net(B);
+let state,hidden,tab,toastTimer,member;
+function reset(){
+ state={house:{area:120,zone:0,unit:2600000,method:'estimate',manual:B.house},
+ car:{model:0,year:2023,km:45000,annual:1200,method:'estimate',manual:B.car},
+ debt:{rate:310,months:240,kind:'fixed',extra:0},
+ fund:{a:250000,b:180000,offset:100000,draw:0},
+ bank:{principal:10000000,rate:180,months:12,mode:'cash',owner:0},
+ confirmed:[],frozen:false};
+ hidden=false;tab='home';member=-1;
+}
+const done=k=>state.confirmed.includes(k);
+const roundDiv=(a,b)=>Number((BigInt(a)+BigInt(b)/2n)/BigInt(b));
+
+function loan(plan){
+ const {rate,months,kind,extra}=plan;
+ const base=120000n,up=(base+BigInt(rate))**BigInt(months);
+ const payment=rate?roundDiv(BigInt(B.debt)*BigInt(rate)*up,base*(up-base**BigInt(months))):roundDiv(B.debt,months);
+ let debt=B.debt,interest=0,parts=[];
+ for(let m=0;m<Math.min(3,months);m++){
+  const fee=roundDiv(debt*rate,120000);
+  const principal=m===months-1?debt:Math.min(debt,kind==='fixed'?payment-fee:roundDiv(B.debt,months));
+  interest+=fee;debt-=principal;parts.push({fee,principal});
+ }
+ if(extra>debt)throw Error('提前还款不能超过本季正常还款后的剩余本金。');
+ return {parts,interest,debt:debt-extra,total:B.debt-debt+extra+interest};
+}
+const market=[{name:'杭州 · 云栖里（示例）',prices:[25200,26000,26800]},{name:'杭州 · 滨江苑（示例）',prices:[27900,28800,29600]},{name:'自填参考单价',prices:[]}];
+const cars=['新能源 SUV','家用轿车','燃油 SUV'];
+const age=v=>2026-v.year;
+function carRate(v){
+ const mileageAdjust=Math.round((v.km-15000*age(v))/10000)*50;
+ return Math.min(6000,Math.max(0,v.annual+(3-age(v))*75+mileageAdjust));
+}
+function estimate(k,v){
+ return k==='house'?v.area*v.unit:B.car-roundDiv(B.car*carRate(v),40000);
+}
+function chosen(k,v){return v.method==='old'?B[k]:v.method==='manual'?v.manual:estimate(k,v)}
+const interest=d=>roundDiv(BigInt(d.principal)*BigInt(d.rate)*BigInt(d.months),120000);
+const split=n=>[Math.round(n/2),n-Math.round(n/2)];
+function compute(s=state){
+ const mortgage=loan(s.debt),f=s.fund,d=s.bank;
+ if(d.principal>(d.owner===0?18000000:12000000))throw Error('到期本金不能超过该成员的定期存款及银行理财合计。');
+ const deposit=s.confirmed.includes('bank'),gain=deposit?interest(d):0;
+ if(f.offset>mortgage.total-s.debt.extra)throw Error('公积金冲抵额超过本季正常月供，请先调低冲抵额。');
+ const fund=B.fund+(f.a+f.b)*3-f.offset-f.draw;
+ if(fund<0)throw Error('公积金余额不足，请检查冲抵和提取金额。');
+ const returned=deposit?(d.mode==='cash'?d.principal+gain:d.mode==='principal'?gain:0):0;
+ const amount={
+ cash:21200000-mortgage.total+f.offset+f.draw+returned,
+ stock:32800000,bank:B.bank+gain-returned,fund,
+ house:s.confirmed.includes('house')?chosen('house',s.house):B.house,
+ car:s.confirmed.includes('car')?chosen('car',s.car):B.car,
+ debt:mortgage.debt};
+ if(amount.cash<0)throw Error('活期余额不足，请调整提前还款金额。');
+ if(8500000+3*f.a-split(f.offset)[0]-split(f.draw)[0]<0||6500000+3*f.b-split(f.offset)[1]-split(f.draw)[1]<0)throw Error('一方公积金不足以均摊本次冲抵和提取。');
+ const factors=[
+ ['收支结余',8200000,'工资 12 万元，减去已确认日常及专项支出 3.8 万元。'],
+ ['投资损益',800000+gain,'股票市值增加 2.8 万元，其中净转入 2 万元。另计已确认的到期利息 '+money(gain)+'。'],
+ ['公积金缴存',(f.a+f.b)*3,'按两人每月个人及单位合计缴存额计算，工资使用税后实收金额。'],
+ ['房贷利息',-mortgage.interest,'本季已还本金 '+money(B.debt-amount.debt)+'，同时减少资产与负债。只有利息减少净资产。'],
+ ['房产估值变化',amount.house-B.house,s.confirmed.includes('house')?'本季采用的估值减去上季估值。':'等待确认，当前沿用上季估值。'],
+ ['车辆估值变化',amount.car-B.car,s.confirmed.includes('car')?'本季度车辆价值变化只影响净资产，不计入消费。':'等待确认，当前沿用上季估值。']];
+ const cashA=13330000-split(mortgage.total)[0]+split(f.offset)[0]+split(f.draw)[0]+(d.owner===0?returned:0);
+ if(cashA<0||amount.cash<cashA)throw Error('一方活期余额不足，请调整提前还款金额。');
+ const current=net(amount);
+ if(current-previousNet!==sum(factors.map(x=>x[1])))throw Error('请核对净资产变化。');
+ return {amount,current,mortgage,factors,returned,gain,cashA};
+}
+
+const labelFor=k=>({house:'房产估值',car:'车辆估值',bank:'到期存款',fund:'公积金计划',debt:'房贷计划'})[k];
+const modes={cash:'本息转活期',principal:'本金续存',renew:'本息续存'};
+function card(k){
+ const v=state[k],house=k==='house',used=done(k),price=chosen(k,v);
+ const caption=hidden?'档案已隐藏':house?market[v.zone].name+' · '+v.area+' ㎡':cars[v.model]+' · '+age(v)+' 年 · '+v.km.toLocaleString('zh-CN')+' 公里';
+ const method={manual:'手动估值',estimate:house?'参考估值':'折旧估值',old:'沿用上季'}[v.method];
+ return `<article class="valuation">
+ <button class="illustration" data-do="edit:${k}" aria-label="查看${labelFor(k)}">${house?homeArt:carArt}<span class="chip ${used?'ok':''}">${used?'已确认':method}</span></button>
+ <div class="body"><div class="between"><h3>${names[k]}</h3>${button('edit:'+k,(state.frozen?'查看': '编辑')+'档案','link')}</div>
+ <p class="caption">${caption}</p>
+ <div class="between"><b class="value">${money(price)}</b><span class="change">${delta(price-B[k])}</span></div>
+ <small>上季估值 ${money(B[k])}</small>
+ <div class="between foot">${button('edit:'+k,'估值依据 '+icon('right',13),'link')}${state.frozen?'<small>已归档</small>':used?button('undo:'+k,'撤销采用','use'):button('use:'+k,'采用估值','use')}</div>
+ </div></article>`;
+}
+function plan(k,a){
+ const loan=k==='debt';
+ return `<button data-do="edit:${k}" class="between plan"><span class="flex">
+ <span class="iconbox ${loan?'':'teal'}">${icon(loan?'house':'shield',21)}</span>
+ <span><b>${names[k]}</b><small>${loan?(state.debt.kind==='fixed'?'等额本息':'等额本金')+' · 已推算 '+Math.min(3,state.debt.months)+' 期':'Husband + Wife · 3 个月'}</small></span></span>
+ <span class="flex"><span class="num">${money(a[k])}<small>${loan?'本金减少 ':'余额变化 '}${loan?money(B.debt-a.debt):delta(a.fund-B.fund)}</small></span>${icon('right',15)}</span></button>`;
+}
+function updates(c){
+ const n=3-state.confirmed.length;
+ return `<div class="stack"><section class="panel pad">
+ <div class="between section-head"><h2>${n?'待确认':'已全部确认'}${n?'<span class="counter">'+n+'</span>':icon('done',19)}</h2>
+ <div class="flex"><span class="track">${tasks.map((_,i)=>'<i class="'+(i<3-n?'on':'')+'"></i>').join('')}</span><small>${3-n} / 3</small></div></div>
+ <div class="pair">${card('house')}${card('car')}</div>
+ <div class="maturity between"><div class="flex"><span class="iconbox gold">${icon('calendar',22)}</span>
+ <div><h3>定期存款到期　${money(state.bank.principal)}</h3>
+ <small>9 月 20 日 · 利息 ${money(interest(state.bank))} · ${done('bank')?modes[state.bank.mode]:'待选择去向'}</small></div></div>
+ ${button('edit:bank',done('bank')?(state.frozen?'查看详情':'更改去向'):'选择去向 '+icon('right',14),'use')}</div>
+ </section>
+ <section class="panel pad"><div class="between section-head"><h2>按计划更新</h2><small>已计入本季余额</small></div>
+ ${plan('debt',c.amount)}${plan('fund',c.amount)}</section></div>`
+}
+function summary(c){
+ const contours=Array.from({length:24},(_,i)=>`<path d="M${358+i*6} -25 C${150+i*7} 37 ${435-i*3} 132 ${137+i*9} 240"/>`).join('');
+ return `<section class="panel night">
+ <svg class="contour" viewBox="0 0 375 220" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#c5c9ff" opacity=".19" stroke-width=".8">${contours}</g></svg>
+ <div class="between"><span class="flex">家庭净资产 ${button('eye',icon(hidden?'hide':'eye',18),'muted').replace('<button','<button aria-label="'+(hidden?'显示金额':'隐藏金额')+'"')}</span>
+ <span class="mini">${state.frozen?'已归档':'快照草稿'}</span></div>
+ <div class="hero-num" aria-live="polite">${money(c.current).replace('¥','<span>¥</span>')}</div>
+ <div class="flex"><small>较上季</small><b>${delta(c.current-previousNet)}</b></div>
+ <div class="stats"><div><small>总资产</small><b>${money(c.current+c.amount.debt)}</b></div>
+ <div><small>总负债</small><b>${money(c.amount.debt)}</b></div></div></section>`
+}
+function factors(c,detailed=false){
+ const max=Math.max(1,...c.factors.map(x=>Math.abs(x[1])));
+ const rows=c.factors.map(([label,n,reason],i)=>`<div class="bar"><div class="between"><span>${label}</span><b>${i>3&&!done(tasks[i-4])?'<small>待确认</small>':delta(n)}</b></div>
+ <div class="rail"><i class="${n<0?'minus':''}" style="width:${hidden?0:100*Math.abs(n)/max}%"></i></div>
+ ${detailed&&!hidden?'<small>'+reason+'</small>':''}</div>`).join('');
+ const assets=c.amount.house+c.amount.car-B.house-B.car;
+ const unconfirmed=tasks.filter(k=>!done(k)).length;
+ return `<section class="panel pad ${detailed?'detail':''}"><div class="between section-head"><h2>净资产变化</h2>${detailed?'<small>2026 Q2 → Q3</small>':button('analysis','查看分析 '+icon('right',13),'link')}</div>
+ ${rows}<div class="conclusion">${hidden?'金额已隐藏':unconfirmed?'待确认项目暂不计入。按当前方案确认后，净资产较上季变化 <b>'+delta(compute({...state,confirmed:tasks}).current-previousNet)+'</b>。':'剔除房车估值变化后，净资产变化 <b>'+delta(c.current-previousNet-assets)+'</b>。房车估值合计变化 '+delta(assets)+'。'}</div>
+ ${detailed?line('本季净变化',delta(c.current-previousNet),'summary-link'):''}</section>`;
+}
+function detail(c){
+ const part=(key,data)=>{
+ if(member<0)return data[key];
+ if(data===B){
+ const a={cash:9200000,stock:18500000,bank:18000000,fund:8500000,house:160000000,car:7000000,debt:62000000}[key];return member===0?a:B[key]-a
+ }
+ const f=state.fund;
+ const a={cash:c.cashA,
+ stock:20200000,bank:18000000+(state.bank.owner===0?c.gain-c.returned:0),
+ fund:8500000+3*f.a-split(f.offset)[0]-split(f.draw)[0],house:split(data.house)[0],car:split(data.car)[0],debt:B.debt/2-split(B.debt-data.debt)[0]}[key];
+ return member===0?a:data[key]-a;
+ };
+ const values=data=>Object.fromEntries(Object.keys(B).map(k=>[k,part(k,data)]));
+ const now=values(c.amount),past=values(B);
+ return `<section class="panel pad"><div class="between section-head"><h2>资产与负债</h2><div class="switch">${['家庭','Husband','Wife'].map((p,i)=>button('member:'+(i-1),p,member===i-1?'selected':'')).join('')}</div></div>
+ <div class="balance-row small"><span>资产科目</span><span>上季度末</span><span>本季度末</span><span>余额变化</span></div>
+ ${Object.keys(B).map(k=>`<div class="balance-row">${button('edit:'+k,names[k]+icon('right',13),'link')}<span class="muted">${money(past[k])}</span><strong>${money(now[k])}</strong><span>${delta(now[k]-past[k])}</span></div>`).join('')}
+ <div class="balance-row"><b>净资产</b><span>${money(net(past))}</span><b>${money(net(now))}</b><b>${delta(net(now)-net(past))}</b></div>
+ <div class="conclusion">定期存款与银行理财合并计入。示例中房车与房贷由两人均摊，未确认的估值沿用上季金额。</div></section>`
+}
+function analysis(c){
+ return `<div class="stack">${factors(c,true)}<section class="panel pad"><h2>哪些变化不影响净资产？</h2>
+ ${[['房贷本金',B.debt-c.amount.debt,'可用资金与房贷余额同时下降。'],['定期本金转入活期',done('bank')&&state.bank.mode==='cash'?state.bank.principal:0,'定期减少、现金增加，只有利息计入收益。'],['公积金提取',state.fund.draw,'提取金额已进入活期。'],['股票净转入',2000000,'从活期转到投资资产，投资损益已扣除本金。']].map(([name,n,why])=>`<details class="breakdown"><summary>${name}　${money(n)}</summary><p>${why}</p></details>`).join('')}</section></div>`;
+}
+function render(){
+ const c=compute(),left=tasks.filter(k=>!done(k));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.do===tab));
+ const title={home:'家庭资产',detail:'资产明细',analysis:'变化分析'}[tab];
+ app.innerHTML=`<div class="between title"><div class="flex"><h1>${title}</h1><span class="period">2026 年第 3 季度</span></div>
+ <div class="actions">${button('review',state.frozen?'查看快照':'预览快照')}${state.frozen?button('reset','重新试用','btn primary'):button('next',(left.length?'逐项核对':'确认归档')+icon('arrow'),'btn primary')}</div></div>
+ <div class="layout">${tab==='home'?updates(c):tab==='detail'?detail(c):analysis(c)}
+ <aside class="stack">${summary(c)}${tab==='analysis'?scenario(c):factors(c)}</aside></div>`;
+}
+function scenario(c){
+ return `<section class="panel pad"><h2>房价变化试算</h2><p class="muted">只看影响，不改动快照。</p>
+ <label class="between summary-link">房价变化 <b id="shift">−5%</b></label>
+ <input aria-label="房价变化" type="range" min="-20" max="20" value="-5" id="slider" ${hidden?'disabled':''}>
+ <div class="between small"><span>−20%</span><span>0%</span><span>+20%</span></div>
+ <div class="box" id="projection">${projection(c,-5)}</div></section>`;
+}
+function projection(c,pct){
+ const d=Math.round(c.amount.house*pct/100);
+ return line('净资产变化',delta(d))+line('试算后净资产',money(c.current+d))+line('试算后房产净值',money(c.amount.house+d-c.amount.debt));
+}
+app.addEventListener('input',e=>{
+ if(e.target.id!=='slider')return;
+ const pct=Number(e.target.value);
+ document.querySelector('#shift').textContent=(pct>0?'+':'')+pct+'%';
+ document.querySelector('#projection').innerHTML=projection(compute(),pct);
+});
+
+// 金额输入先转为分；利率以基点保存。
+const field=(key,label,n,scale=100,min=0,max=99999999)=>`<label>${label}<input name="${key}" type="number" inputmode="${scale===1?'numeric':'decimal'}" min="${min}" max="${max}" step="${scale===1?'1':'0.01'}" required value="${n/scale}"></label>`;
+const select=(key,label,options,value)=>`<label>${label}<select name="${key}">${options.map(([k,v])=>`<option value="${k}" ${k===value?'selected':''}>${v}</option>`).join('')}</select></label>`;
+const enumSelect=(key,label,values,value)=>select(key,label,values.map((v,i)=>[i,v]),value);
+const grid=(...items)=>'<div class="grid">'+items.join('')+'</div>';
+function editorFields(k,v){
+ const method=()=>grid(select('method','本季采用方式',[['estimate','采用推算值'],['manual','手动估值'],['old','沿用上季']],v.method),'<div id="manual" '+(v.method==='manual'?'':'hidden')+'>'+field('manual','手动估值（元）',v.manual)+'</div>');
+ switch(k){
+ case 'house':return '<p>小区和价格均为模拟样本，无需填写门牌号。</p>'+
+ enumSelect('zone','小区参考样本',market.map(m=>m.name),v.zone)+
+ grid(field('area','建筑面积（㎡）',v.area,1,1,2000),field('unit','参考单价（元/㎡）',v.unit,100,1,500000))+method();
+ case 'car':return '<p>使用上季估值推算本季折旧。车型参数仅供试用，无需车牌或车架号。</p>'+
+ grid(enumSelect('model','车型',cars,v.model),field('year','首次上牌年份',v.year,1,1980,2026),
+ field('km','累计里程（公里）',v.km,1,0,2000000),field('annual','基准年折旧率（%）',v.annual,100,0,50))+method();
+ case 'bank':return '<p>9 月 20 日到期。只填写合计余额中的到期部分，不重复增加本金。</p>'+
+ grid(enumSelect('owner','持有人',['Husband','Wife'],v.owner),field('principal','到期本金（元）',v.principal,100,1,180000),
+ field('rate','年利率（%）',v.rate,100,0,20),field('months','存期（月）',v.months,1,1,120))+
+ '<div class="choices">'+Object.entries(modes).map(([mode,title],i)=>`<label class="choice"><input name="mode" type="radio" value="${mode}" ${v.mode===mode?'checked':''}>${title}<small>${['全部转入活期','仅利息转入活期','全部留在定期'][i]}</small></label>`).join('')+'</div>';
+ case 'debt':return '<p>按上季末剩余本金 '+money(B.debt)+' 计算 7 至 9 月的本息，示例还款未包含在导入账单中。</p>'+
+ grid(select('kind','还款方式',[['fixed','等额本息'],['equal','等额本金']],v.kind),field('rate','年利率（%）',v.rate,100,0,20),
+ field('months','季初剩余期数（月）',v.months,1,1,480),field('extra','季末提前还本（元）',v.extra));
+ case 'fund':return '<p>月缴存额含个人和单位缴存部分。冲抵房贷会减少活期扣款，普通提取转入活期。</p>'+
+ grid(field('a','Husband 月缴（元）',v.a),field('b','Wife 月缴（元）',v.b),
+ field('offset','本季冲抵房贷（元）',v.offset),field('draw','本季提取到活期（元）',v.draw));
+ }
+}
+function draft(k,form){
+ const v={...state[k]};
+ for(const key of Object.keys(v)){
+  const el=form.elements.namedItem(key);
+  if(!el||el.disabled)continue;
+  if(typeof v[key]==='string'){v[key]=el.value;continue}
+  if(el.value===''||!el.validity.valid||!/^[0-9]+(?:[.][0-9]{1,2})?$/.test(el.value))throw Error('请检查数值范围，金额和利率最多保留两位小数。');
+  if(el.step==='0.01'){
+   const [whole,fraction='']=el.value.split('.');
+   v[key]=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+  }else v[key]=Number(el.value);
+ }
+
+ const next={...state,[k]:v,confirmed:tasks.includes(k)&&!done(k)?[...state.confirmed,k]:state.confirmed};
+ compute(next);
+ return next;
+}
+function explanation(k,s){
+ const v=s[k],c=compute(s),a=c.amount;
+ let head='',body='',tip='';
+ if(k==='house'||k==='car'){
+  const price=estimate(k,v);
+  head='系统参考估值';
+  body=line('上季估值',money(B[k]))+line('本季推算',money(price))+line('计入快照',money(a[k]),'sum')+line('净资产变化',delta(a[k]-B[k]));
+  if(k==='house'){
+   const samples=market[v.zone].prices;
+   const source=samples.length?'9 月模拟成交单价为 '+samples.map(n=>n.toLocaleString('zh-CN')).join('、')+' 元/㎡。默认使用中位数，可自行调整。':'按自填单价计算，不关联小区成交样本。';
+   tip=source+'<br>本次按 '+v.area+' ㎡ × '+money(v.unit)+'/㎡ 估算。扣除房贷后，房产净值为 '+money(a.house-a.debt)+'。';
+  }else{
+   tip='示例车龄 '+age(v)+' 年。以 3 年车龄为基准，每少一年增加 0.75 个百分点。里程相对每年 1.5 万公里的差额按万公里四舍五入，每万公里调整 0.5 个百分点。<br>本次年折旧率 '+(carRate(v)/100).toFixed(2)+'%，按上季估值的季度折旧额 '+money(B.car-price)+' 推算。';
+  }
+ }else if(k==='bank'){
+  head='到期处理预览';
+  body=line('到期利息',money(c.gain))+line('转入活期',money(c.returned))+line('定期存款及银行理财',money(a.bank),'sum')+line('净资产变化',delta(c.gain));
+  tip='示例按本金 × 年利率 × 存期 ÷ 12 计算单利。到期后，利息只记一次。';
+ }else if(k==='debt'){
+  head='还款计划';
+  const m=c.mortgage;
+  body=line('本季还款总额',money(m.total))+line('其中利息',money(m.interest))+line('其中本金',money(B.debt-a.debt))+line('公积金冲抵',money(s.fund.offset))+line('活期扣款',money(m.total-s.fund.offset))+line('季末房贷余额',money(a.debt),'sum');
+  tip=m.parts.map((p,i)=>line((7+i)+' 月','本金 '+money(p.principal)+' · 利息 '+money(p.fee))).join('')+'<p>提前还款在本季最后一笔月供后扣除。</p>';
+ }else{
+  head='本季公积金变化';
+  body=line('上季余额',money(B.fund))+line('本季缴存',delta(3*(v.a+v.b)))+line('冲抵及提取',delta(-v.offset-v.draw))+line('季末余额',money(a.fund),'sum');
+  tip='本季房贷本息合计 '+money(c.mortgage.total-s.debt.extra)+'，公积金冲抵后需从活期支付 '+money(c.mortgage.total-s.debt.extra-v.offset)+'。';
+ }
+ return `<div class="box"><b>${head}</b>${body}</div><div class="note">${tip}</div>`;
+}
+function edit(k,wizard=false){
+ if(k==='cash'||k==='stock'){
+  const c=compute();
+  const rows=k==='cash'?line('上季活期',money(B.cash))+line('收支结余',delta(8200000))+line('转入股票',delta(-2000000))+line('房贷活期扣款',delta(state.fund.offset-c.mortgage.total))+line('公积金提取',delta(state.fund.draw))+line('存款到期转入',delta(c.returned)):line('上季市值',money(B.stock))+line('净转入',delta(2000000))+line('投资损益',delta(800000));
+  modal(names[k],'<p>本示例已完成一期的现金与股票核对。</p><div class="box">'+rows+line('本季合计',money(c.amount[k]),'sum')+'</div>');return;
+ }
+ const name=labelFor(k);
+ const title=wizard?`${state.confirmed.length+1} / 3　${name}`:name;
+ const submit=state.frozen?'':wizard?'确认并继续':tasks.includes(k)?'确认采用':'保存计划';
+ modal(title,editorFields(k,state[k])+'<div id="result" aria-live="polite"></div>',submit,form=>{
+  if(state.frozen)return;
+  state=draft(k,form);
+  if(wizard){render();nextStep()}else finish(name+'已更新');
+ });
+ const form=panel.querySelector('form'),els=form.elements,result=form.querySelector('#result');
+ if(state.frozen){
+  for(const el of form.querySelectorAll('input,select'))el.disabled=true;
+  result.innerHTML=explanation(k,state);return;
+ }
+ function recalc(e){
+  if(e?.target.name==='zone'){
+   const price=market[Number(els.zone.value)].prices[1];
+   if(price)els.unit.value=price;
+  }
+  if(e?.target.name==='model')els.annual.value=[12,10,11][Number(els.model.value)];
+  if(els.method){
+   els.manual.disabled=els.method.value!=='manual';
+   form.querySelector('#manual').hidden=els.manual.disabled;
+  }
+  const err=form.querySelector('.err');
+  err.textContent='';
+  try{result.innerHTML=explanation(k,draft(k,form))}
+  catch(error){result.innerHTML='';err.textContent=error.message}
+ }
+ form.addEventListener('input',recalc);recalc();
+}
+function review(){
+ const c=compute(),pending=tasks.filter(k=>!done(k));
+ const intro=state.frozen?'快照已锁定。可查看本季各项计算依据。':pending.length?'还有 '+pending.length+' 项未确认。当前金额只包含已确认项目及自动推算。':'核对 9 月 30 日的家庭余额。确认后，本次演示中的快照会锁定。';
+ modal('2026 Q3 · '+(state.frozen?'已归档快照':'快照预览'),
+ '<p>'+intro+'</p><div class="box">'+Object.keys(B).map(k=>line(names[k]+(pending.includes(k)?' · 待确认':''),money(c.amount[k]))).join('')+line('家庭净资产',money(c.current),'sum')+'</div>'+
+ '<div class="note">较上季净变化　'+delta(c.current-previousNet)+'<br>其中房车估值变化　'+delta(c.amount.house+c.amount.car-B.house-B.car)+'</div>',
+ state.frozen?'':pending.length?'继续核对':'确认并归档',()=>{
+ if(state.frozen)return;
+ if(pending.length){nextStep();return}
+ state.frozen=true;finish('演示快照已归档，重置演示可再次试用。');
+ });
+}
+function nextStep(){const k=tasks.find(k=>!done(k));if(k)edit(k,true);else review()}
+document.addEventListener('click',e=>{
+ const target=e.target.closest('[data-do]');if(!target)return;
+ const [action,k]=target.dataset.do.split(':');
+ if(hidden&&!['home','detail','analysis','member','eye','close','reset'].includes(action)){notify('已隐藏金额，请先点击眼睛图标显示。');return}
+ switch(action){
+ case 'home':case 'detail':case 'analysis':tab=action;render();break;
+ case 'close':panel.close();break;
+ case 'member':member=Number(k);render();break;
+ case 'eye':hidden=!hidden;render();break;
+ case 'edit':edit(k);break;
+ case 'use':if(!state.frozen&&!done(k)){state.confirmed.push(k);render();notify(names[k]+'估值已计入草稿')}break;
+ case 'undo':if(!state.frozen){state.confirmed=state.confirmed.filter(x=>x!==k);render();notify('已恢复上季估值')}break;
+ case 'review':review();break;
+ case 'next':nextStep();break;
+ case 'reset':modal('重置演示','<p>清除本次修改和归档状态，恢复初始模拟数据。</p>','重置',()=>{reset();finish('已重置演示')});break;
+ }
+});
+reset();render();
+</script>
+</body>
+</html>

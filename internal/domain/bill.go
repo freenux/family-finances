@@ -15,6 +15,7 @@ type RawBillRow struct {
 
 	// 平台原始分类（alipay 的"交易分类"；wepay 的"交易类型"）
 	PlatformCategory string
+	DeferredPayment  bool // 信用卡等消费暂不扣活期
 
 	// 原始行序列化，便于调试或未来审计
 	RawRow string

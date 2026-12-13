@@ -24,15 +24,23 @@ func (r *AssetSnapshotRepo) Upsert(ctx context.Context, snap *domain.AssetSnapsh
 	if err != nil {
 		return fmt.Errorf("marshal data: %w", err)
 	}
-	_, err = r.db.ExecContext(ctx, `
+	result, err := r.db.ExecContext(ctx, `
 INSERT INTO asset_snapshots (id, period, snapshot_date, data, net_worth, created_at)
-VALUES (?, ?, ?, ?, ?, ?)
+SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM asset_quarters WHERE period = ?)
 ON CONFLICT(period) DO UPDATE SET
   snapshot_date = excluded.snapshot_date,
   data          = excluded.data,
   net_worth     = excluded.net_worth`,
-		snap.ID, snap.Period, snap.SnapshotDate, string(dataJSON), snap.NetWorth, snap.CreatedAt)
-	return err
+		snap.ID, snap.Period, snap.SnapshotDate, string(dataJSON), snap.NetWorth, snap.CreatedAt, snap.Period)
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return fmt.Errorf("该季度已启用资产核对，禁止覆盖")
+	}
+	return nil
 }
 
 // GetByPeriod 未找到时返回 port.ErrNotFound

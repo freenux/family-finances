@@ -1,111 +1,77 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
-	"fmt"
+	"errors"
+	"io"
 	"net/http"
 	"time"
 
 	"family-finances/internal/domain"
+	"family-finances/internal/port"
+	"family-finances/internal/usecase"
 )
 
 type assetsVM struct {
 	pageBase
-	Catalog         []domain.AssetAccount
-	CurrentPeriod   string
-	PrevPeriodLabel string
-	NextPeriodLabel string
-	HasCurrent      bool
-	HasPrevSnapshot bool
-	PrevNetWorth    int64
-	CurrentDataJSON string
-	CurveJSON       string
+	BookJSON    string
+	CatalogJSON string
 }
 
-// Assets GET /assets?period=2026Q2；period 缺省为上一个完整季度
+func (h *Handler) assetError(w http.ResponseWriter, err error) {
+	var input usecase.AssetInputError
+	switch {
+	case errors.As(err, &input):
+		http.Error(w, input.Error(), http.StatusBadRequest)
+	case errors.Is(err, port.ErrQuarterConflict):
+		http.Error(w, err.Error(), http.StatusConflict)
+	default:
+		h.serverError(w, err)
+	}
+}
+
 func (h *Handler) Assets(w http.ResponseWriter, r *http.Request) {
 	label := r.URL.Query().Get("period")
 	if label == "" {
-		// 必须和财报/现金流表同一套默认（defaultPeriodFor）：否则快照存进 2026Q3，
-		// 而财报按 2026Q2 去查快照，净资产环比与活钱覆盖月数直接消失。
 		label = defaultPeriodFor(domain.PeriodQuarterly, time.Now()).Label
 	}
-	view, err := h.assetSvc.SnapshotView(r.Context(), label)
+	view, err := h.assetSvc.Quarter(r.Context(), label, nil)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		h.assetError(w, err)
 		return
 	}
-
-	data := map[string]int64{}
-	if view.Current != nil {
-		data = view.Current.Data
-	}
-	var prevNetWorth int64
-	if view.Previous != nil {
-		prevNetWorth = view.Previous.NetWorth
-	}
-
-	dataJSON, _ := json.Marshal(data)
-	curveJSON, _ := json.Marshal(view.Curve)
-
-	vm := assetsVM{
-		pageBase:        pageBase{Title: "资产快照", Nav: "assets", Flash: h.flash.pop(w, r)},
-		Catalog:         domain.AssetCatalog,
-		CurrentPeriod:   view.Period.Label,
-		PrevPeriodLabel: view.Period.Previous().Label,
-		NextPeriodLabel: nextQuarterLabel(view.Period),
-		HasCurrent:      view.Current != nil,
-		HasPrevSnapshot: view.Previous != nil,
-		PrevNetWorth:    prevNetWorth,
-		CurrentDataJSON: string(dataJSON),
-		CurveJSON:       string(curveJSON),
-	}
-	h.renderPage(w, http.StatusOK, "assets", vm)
-}
-
-// nextQuarterLabel 返回 p 的下一季度 label（domain.Period 只提供 Previous，这里补一个 Next）
-func nextQuarterLabel(p domain.Period) string {
-	next := p.Start.AddDate(0, 3, 0)
-	q := (int(next.Month())-1)/3 + 1
-	return fmt.Sprintf("%dQ%d", next.Year(), q)
-}
-
-// ----- API -----
-
-type assetPutReq struct {
-	Data map[string]int64 `json:"data"`
-}
-
-// SaveAssetSnapshot PUT /api/assets/{period}
-func (h *Handler) SaveAssetSnapshot(w http.ResponseWriter, r *http.Request) {
-	period := chiURLParam(r, "period")
-	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-	var req assetPutReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid body: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-	snap, err := h.assetSvc.SaveSnapshot(r.Context(), period, req.Data)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	var totalAssets, totalLiab int64
-	for _, acc := range domain.AssetCatalog {
-		v := snap.Data[acc.Code]
-		if acc.Group == "asset" {
-			totalAssets += v
-		} else {
-			totalLiab += v
-		}
-	}
-	writeJSON(w, map[string]any{
-		"net_worth": snap.NetWorth,
-		"totals": map[string]int64{
-			"assets":      totalAssets,
-			"liabilities": totalLiab,
-		},
+	book, _ := json.Marshal(view)
+	catalog, _ := json.Marshal(domain.QuarterCatalog)
+	w.Header().Set("Cache-Control", "no-store")
+	h.renderPage(w, http.StatusOK, "assets", assetsVM{
+		pageBase: pageBase{Title: "家庭资产", Nav: "assets", Flash: h.flash.pop(w, r)},
+		BookJSON: string(book), CatalogJSON: string(catalog),
 	})
+}
+
+// PUT /api/assets/{period} 每次只允许一项操作，总额和核对状态由服务端计算。
+func (h *Handler) SaveAssetSnapshot(w http.ResponseWriter, r *http.Request) {
+	var cmd usecase.AssetChange
+	// JSON null 解码到 int64 会静默变成 0，不能当作用户确认的余额。
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<10))
+	if err != nil || bytes.Contains(body, []byte("null")) {
+		http.Error(w, "金额和到账选项不能为空", http.StatusBadRequest)
+		return
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cmd); err != nil || decoder.Decode(new(any)) != io.EOF {
+		http.Error(w, "资产更新格式有误，请刷新页面重试", http.StatusBadRequest)
+		return
+	}
+	view, err := h.assetSvc.Quarter(r.Context(), chiURLParam(r, "period"), &cmd)
+	if err != nil {
+		h.assetError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, view)
 }
 
 // PrevAssetSnapshot GET /api/assets/{period}/prev；返回 period 的上一季度快照数据，供"从上季复制"使用
