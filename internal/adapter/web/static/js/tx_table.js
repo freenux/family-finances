@@ -114,18 +114,16 @@ function txTable() {
       if (q.has('member'))   this.memberFilter = q.get('member');
     },
 
-    setGranularity(g) {
-      if (this.granularity === g) return;
-      this.granularity = g;
-      this.periodKey = defaultPeriodKey(g);
+    jumpToPeriod(kind, key) {
+      if (this.granularity === kind && this.periodKey === key) return;
+      this.granularity = kind;
+      this.periodKey = key;
       this.fetchTransactions();
     },
 
     shiftPeriod(delta) {
       const next = shiftPeriodKey(this.granularity, this.periodKey, delta);
-      if (!next) return;
-      this.periodKey = next;
-      this.fetchTransactions();
+      if (next) this.jumpToPeriod(this.granularity, next);
     },
 
     // apiParams 后端 /api/transactions 认得的参数，只有这几个

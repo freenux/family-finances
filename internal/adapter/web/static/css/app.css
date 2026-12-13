@@ -273,18 +273,55 @@ main {
   border-radius: var(--pill); padding: 5px 10px;
   box-shadow: var(--shadow-1);
 }
-.period-nav button {
+.period-nav > button {
   border: 0; background: transparent; cursor: pointer;
   color: var(--muted); font-size: 14px; line-height: 1;
   padding: 4px 8px; border-radius: var(--pill);
   transition: color .15s ease, background .15s ease;
 }
-.period-nav button:hover { color: var(--accent); background: var(--accent-soft); }
+.period-nav > button:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
+.period-nav > button:disabled { opacity: .35; cursor: default; }
 .period-nav .cur {
   font-size: 14px; font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.42px; min-width: 88px; text-align: center;
 }
+.period-nav .period-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 28px; padding: 5px 10px; color: var(--text); font-family: inherit;
+}
+.period-trigger::after {
+  content: ""; width: 6px; height: 6px; margin-top: -3px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  opacity: .65;
+}
+.period-dialog {
+  width: min(360px, calc(100% - 32px)); padding: 22px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-2);
+}
+.period-dialog::backdrop { background: rgba(13, 37, 61, .24); }
+.period-dialog h3 { margin: 0 0 16px; font-size: 18px; letter-spacing: -.3px; }
+.period-kinds {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; min-width: 0;
+  margin: 0 0 16px; padding: 4px; border: 0; border-radius: var(--radius);
+  background: var(--bg-soft);
+}
+.period-kinds label { position: relative; cursor: pointer; text-align: center; }
+.period-kinds input { position: absolute; opacity: 0; }
+.period-kinds span { display: block; padding: 8px; border-radius: var(--radius-sm); color: var(--text-secondary); }
+.period-kinds input:checked + span {
+  color: var(--accent-deep); background: var(--surface); box-shadow: var(--shadow-1); font-weight: 600;
+}
+.period-kinds input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.period-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.period-fields label { display: grid; gap: 5px; min-width: 0; color: var(--muted); }
+.period-fields input, .period-fields select {
+  width: 100%; min-height: 40px; padding: 7px 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 16px;
+}
+.period-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 .seg-row {
   display: flex; flex-wrap: wrap; gap: 18px;
