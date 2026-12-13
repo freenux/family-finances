@@ -40,8 +40,9 @@ type ImportBillInput struct {
 
 // Execute 解析账单 → 本地规则分类 → 批量入库（事务内去重）。
 // 未命中分类的行以 status=pending_review + category_id=NULL 落地，等 LLM 或人工处理。
-// "应跳过"的支出行（转账/中性交易等）以 status=excluded 落地，方便人工恢复。
-// 收入默认跳过，用户可选择导入平台明确标注为工资的收入。
+// "应跳过"的支出行与命中往来科目（转账/借还款/报销垫付）的行以 status=excluded 落地，
+// 不进任何聚合，但在流水页上有名有姓，能被人工纠正——见 domain.IsTransferCategory。
+// 收入默认跳过（可勾选同时导入平台明确标注为工资的收入；命中往来科目时也会以不计收支导入以抵平垫付/借款）。
 func (uc *ImportBill) Execute(ctx context.Context, in ImportBillInput) (port.ImportResult, error) {
 	parser, ok := bill.ParserFor(in.Source)
 	if !ok {
@@ -74,21 +75,32 @@ func (uc *ImportBill) ExecuteWithParser(ctx context.Context, in ImportBillInput,
 		periodEnd      time.Time
 		skippedInvalid int
 		pendingCat     int
+		transferRows   int
 	)
 	for _, r := range rawRows {
 		catID, skip, _ := ClassifyByCustomRules(r, customRules)
+		isTransfer := domain.IsTransferCategory(catID)
+
+		// 收入行默认跳过：可勾选导入工资收入，另外放行命中往来科目的收入（报销到账、收回借款），
+		// 否则"垫付出去/借出去"那半边抵不平；其余工资/租金/收红包仍然不导入，免得淹没待核对队列。
 		if r.Direction == domain.DirectionIncome {
-			if !in.IncludeSalary || (r.PlatformCategory != "工资" && r.PlatformCategory != "工资收入") {
+			if in.IncludeSalary && (r.PlatformCategory == "工资" || r.PlatformCategory == "工资收入") {
+				catID = "income.salary." + string(in.Account)
+				skip = false
+				isTransfer = false
+			} else if !isTransfer {
 				skippedInvalid++
 				continue
 			}
-			catID = "income.salary." + string(in.Account)
-			skip = false
 		}
 		status := domain.TxStatusConfirmed
-		if skip {
+		switch {
+		case skip || isTransfer:
+			// skip 是 category_id 为空的老式"跳过导入"规则（用户自建的还可能有）；
+			// isTransfer 是迁移 016 之后内置规则的落点。两者都是不计收支。
 			status = domain.TxStatusExcluded
-		} else if catID == "" {
+			transferRows++
+		case catID == "":
 			status = domain.TxStatusPendingReview
 			pendingCat++
 		}
@@ -141,6 +153,7 @@ func (uc *ImportBill) ExecuteWithParser(ctx context.Context, in ImportBillInput,
 	res.TotalRows = len(rawRows)
 	res.SkippedInvalid = skippedInvalid
 	res.PendingCategory = pendingCat
+	res.TransferRows = transferRows
 	res.EarliestOccurredAt = periodStart
 	if uc.trigger != nil && pendingCat > 0 {
 		uc.trigger()
