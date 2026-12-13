@@ -1430,3 +1430,29 @@ main:has(#asset-page) {
     }
   }
 }
+
+#asset-page {
+  nav { flex-wrap: wrap; row-gap: 4px; }
+  .risk-cards { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px; margin:14px 0; }
+  .risk-cards .box { margin:0; min-width:0; font-size:12px; }
+  .risk-cards strong { display:block; margin:5px 0 10px; font-size:clamp(16px,1.5vw,21px); overflow-wrap:anywhere; }
+  .risk-cards .between, .sample .between, #comparison .between { flex-wrap:wrap; gap:4px; }
+  .sample .plan-check { margin:0; }
+  .sample small { color:var(--violet); }
+  .sample input, .ocr input, .sample label, .sample .grid > * { min-width:0; max-width:100%; }
+  #comparison { margin-top:14px; color:var(--sub); }
+  .ocr { margin:16px 0; background:var(--wash); padding:12px; border-radius:12px; }
+  .ocr summary, #samples button { cursor:pointer; }
+  .ocr summary { font-weight:600; color:var(--violet); }
+  .ocr canvas { display:block; max-width:100%; max-height:48vh; touch-action:none; margin:10px auto; cursor:crosshair; }
+  .ocr button { margin:4px 4px 4px 0; }
+  .ocr input[type=file] { padding:6px; font-size:12px; }
+  .ocr [hidden] { display:none; }
+  .ocr .choices { display:flex; flex-wrap:wrap; }
+  #runway .between,#projection .between { flex-wrap:wrap; }
+  @media(max-width:430px){
+    nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    nav button { min-width:0; text-align:center; }
+    .sample .grid { grid-template-columns:minmax(0,1fr); }
+  }
+}

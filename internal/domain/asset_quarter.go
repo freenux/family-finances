@@ -63,4 +63,28 @@ type AssetQuarter struct {
 	// 计划执行前手填的余额。每次从该值或上次快照重算，避免重复入账。
 	Manual      map[string]Balance
 	ReviewBasis bool
+	Markets     map[string]MarketBook `json:",omitempty"`
+}
+
+// 成交价以分计，房产价格为每平方米单价。面积单位为百分之一平方米。
+type MarketSample struct {
+	Date, Memo        string
+	Price             int64
+	Selected, Listing bool
+}
+
+type MarketBook struct {
+	Area    int64
+	Samples []MarketSample
+	Adopted *MarketEvidence
+}
+
+// 修改备选样本时保留上次确认的依据。
+type MarketEvidence struct {
+	Area, Median, Price, Difference int64
+	Original                        Balance
+	DepreciationDifference          int64
+	Samples                         []MarketSample
+	Shares                          Balance
+	WasChecked                      bool
 }

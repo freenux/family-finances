@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>家庭资产 · 智能更新试用</title>
+<style>
+:root{
+  color-scheme:light;--background:#f5f7fc;--foreground:#152744;--card:#fff;--secondary:#f3f6fb;--muted-foreground:#62738e;
+  --border:#e2e8f2;--primary:#503ce4;--primary-foreground:white;--success:#08765f;--destructive:#b63955;--warning:#975711;
+  --radius:17px;--font-sans:"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font:14px/1.55 var(--font-sans);font-variant-numeric:tabular-nums}
+body:has(dialog[open]){overflow:hidden}
+body{--ink:var(--foreground);--sub:var(--muted-foreground);--edge:var(--border);--brand:var(--primary);--tint:color-mix(in srgb,var(--brand) 8%,var(--card));--mint:color-mix(in srgb,var(--success) 9%,var(--card));--gap:20px}
+button,input,select{font:inherit;color:inherit}
+button{display:inline-flex;justify-content:center;align-items:center;gap:7px;cursor:pointer;white-space:nowrap;background:none;border:0;padding:0;transition:background .16s, color .16s}
+button:hover,summary:hover{color:var(--brand)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
+svg{flex:none;display:block}
+h1,h2,h3,p{margin:0}
+h1{font-size:27px;letter-spacing:-.8px;font-weight:650}
+h2{font-size:18px;font-weight:630}
+h3{font-size:15px;font-weight:600}
+small,.small{font-size:12px;color:var(--sub)}
+.muted{color:var(--sub)}
+strong,b{font-weight:610}
+p{line-height:1.75}
+.row,.split,nav,.actions,.brand,.tabs,.mark,.badge{display:flex;align-items:center;gap:9px}
+.split{justify-content:space-between}
+.wrapline,.actions{flex-wrap:wrap}
+.actions{justify-content:flex-end}
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);align-content:start}
+.wrap{width:min(1136px,94%);margin:auto}
+header{border-bottom:1px solid var(--edge);background:var(--card)}
+header .wrap{min-height:65px}
+.brand{font-size:18px;font-weight:640;letter-spacing:-.5px}
+.brand b{display:grid;place-items:center;background:#533afd;color:white;border-radius:10px;font-size:17px;width:32px;height:32px}
+nav{gap:30px;margin:0 auto 0 34px}
+nav button{color:var(--sub);height:65px;border-bottom:3px solid transparent;padding-top:3px}
+nav [aria-current=page]{border-color:var(--brand);color:var(--brand);font-weight:620}
+.title{margin:24px 0 17px}
+.date{border-left:1px solid var(--edge);padding-left:14px;margin-left:6px;color:var(--sub)}
+.btn{min-height:40px;font-weight:550;padding:0 17px;border-radius:24px;border:1px solid var(--edge);background:var(--card)}
+.btn:hover{background:var(--tint);border-color:var(--brand)}
+.primary,.primary:hover{color:var(--primary-foreground);background:var(--brand);border-color:transparent}
+.primary:hover{filter:brightness(.94)}
+.link{color:var(--brand);font-size:13px;font-weight:550}
+.link:hover{text-decoration:underline;text-underline-offset:3px}
+.hero{isolation:isolate;position:relative;overflow:hidden;color:#fff;padding:23px 30px 24px;border-radius:var(--radius);background:#172756}
+.hero>svg{position:absolute;right:0;bottom:0;z-index:-1;height:100%;width:76%;mask-image:linear-gradient(to right,transparent,#000 42%)}
+.hero small,.hero .sub,.hero button{color:#d8e2ff}
+.hero .pos{color:#8ff3ce}.hero .neg{color:#ffb6bc}
+.hero .sum{font-size:clamp(30px,3.2vw,40px);line-height:1.2;letter-spacing:-1.2px;margin:6px 0 14px;font-weight:620;overflow-wrap:anywhere}
+.hero .sum span{font-size:.7em;vertical-align:4px;margin-right:5px}
+.hero .badge{color:#fff;background:#ffffff20;border:1px solid #ffffff24}
+.hero .row:last-child{gap:16px;flex-wrap:wrap;font-size:13px}
+.hero .row:last-child span+span{padding-left:16px;border-left:1px solid #ffffff3d}
+.hero .eye{padding:4px}
+.layout{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(315px,1fr);gap:var(--gap);align-items:start;margin-top:var(--gap)}
+.panel,dialog{background:var(--card);border-radius:var(--radius);border:1px solid var(--edge);color:var(--ink)}
+.panel{box-shadow:0 3px 8px #253e7403;min-width:0}
+.pad{padding:22px 24px}
+.tabs{border-bottom:1px solid var(--edge);gap:26px;padding:0 24px}
+.tabs button{min-height:60px;color:var(--sub);position:relative;font-size:15px;font-weight:550}
+.tabs button.active{color:var(--brand);font-weight:650}
+.tabs .active:after{content:"";position:absolute;bottom:-1px;height:3px;background:var(--brand);width:100%;border-radius:6px}
+.badge{display:inline-flex;font-size:12px;line-height:1.6;color:var(--brand);background:var(--tint);padding:3px 8px;border-radius:7px;white-space:nowrap;gap:4px}
+.ok{color:var(--success);background:var(--mint)}
+.warn{color:var(--warning);background:color-mix(in srgb,var(--warning) 10%,var(--card))}
+.pos{color:var(--success)}.neg{color:var(--destructive)}
+.mark{width:39px;height:39px;flex:none;justify-content:center;color:var(--brand);background:var(--tint);border-radius:12px}
+.car,.cash{background:var(--mint);color:var(--success)}
+.stock{background:#e9f3ff;color:#246eac}
+.bank{background:#fff3da;color:#9c6612}
+.step{width:100%;justify-content:space-between;padding:13px 10px;border-radius:12px;gap:6px;line-height:1.5;text-align:left;border:1px solid transparent}
+.step:hover{background:var(--secondary)}
+.step.active{background:var(--tint);border-color:color-mix(in srgb,var(--brand) 14%,transparent)}
+.step.active .mark{background:var(--card)}
+.step small{display:block}
+.step strong{display:block;text-align:right}
+.steps{display:grid;gap:2px;margin:12px -9px 4px}
+.progress{display:flex;gap:5px}
+.progress i{background:var(--edge);height:5px;border-radius:10px;width:28px}
+.progress i.on{background:var(--success)}
+.rule{border-top:1px solid var(--edge);padding-top:15px;margin-top:14px}
+.wide{width:100%}
+.privacy{font-size:13px;line-height:1.75}
+.privacy p{color:var(--sub);margin:8px 0 11px}
+.privacy h3{color:var(--success)}
+.heading small{display:block;margin-top:4px}
+.heading .btn{min-height:34px;font-size:13px;color:var(--brand);padding:0 13px}
+.toggle{display:inline-flex;gap:3px;padding:3px;background:var(--secondary);border-radius:10px;flex-wrap:wrap}
+.toggle button{padding:6px 13px;border-radius:8px;color:var(--sub);font-size:13px}
+.toggle button.active{color:var(--brand);background:var(--card);font-weight:580;box-shadow:0 1px 5px #21376d16}
+.valuation{margin:19px 0 14px;background:var(--secondary);border-radius:13px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center}
+.big{font-size:clamp(24px,2.35vw,30px);font-weight:630;letter-spacing:-.8px;line-height:1.3;margin:4px 0;overflow-wrap:anywhere}
+.range{position:relative;margin:28px 7px 24px;height:7px;background:color-mix(in srgb,var(--brand) 15%,var(--card));border-radius:5px}
+.band{position:absolute;top:0;height:100%;border-radius:6px;background:linear-gradient(90deg,#8f8bf5,#5a54dc)}
+.dot{position:absolute;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;border:2px solid var(--card);background:#7970e7;box-shadow:0 0 0 1px #6d64bd44}
+.pin{position:absolute;top:-4px;height:15px;width:3px;border-radius:2px;background:var(--ink);transform:translateX(-50%)}
+.range em{position:absolute;top:-25px;font-size:11px;color:var(--sub);font-style:normal;white-space:nowrap}
+.range .lo{left:0}.range .hi{right:0}
+.pin em{top:18px;left:50%;transform:translateX(-50%);color:var(--ink)}
+.samples{font-size:13px}
+.samples summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:4px 0 8px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary .row{gap:5px;font-weight:400}
+details[open] summary svg{transform:rotate(180deg)}
+.sample{display:grid;grid-template-columns:18px minmax(0,1fr) auto minmax(80px,auto);gap:10px;align-items:center;border-top:1px solid var(--edge);padding:10px 1px;cursor:pointer}
+.sample b{text-align:right}
+.sample:has(input:not(:checked)){color:var(--sub)}
+input[type=checkbox]{margin:0;accent-color:var(--brand);width:16px;height:16px;flex:none}
+.tip{display:flex;gap:10px;color:var(--ink);font-size:13px;line-height:1.75;padding:12px 14px;background:var(--tint);border-radius:11px;margin-top:12px}
+.tip svg{margin-top:3px;color:var(--brand)}
+.tip strong{color:var(--brand);margin-right:7px}
+.foot{margin-top:18px}
+.foot .actions{margin-left:auto}
+line{stroke:currentColor}
+.box{padding:14px 16px;border-radius:12px;background:var(--secondary)}
+.line{padding:6px 0;gap:12px}
+.line span{color:var(--sub)}
+.line b{text-align:right;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:13px}
+input:not([type=checkbox]),select{margin-top:6px;background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:10px;width:100%;height:44px;min-width:0;font-size:16px}
+dialog{width:min(500px,95%);max-height:93%;padding:0;box-shadow:0 22px 80px #11214938;overscroll-behavior:contain}
+dialog::backdrop{background:#11234966;backdrop-filter:blur(3px)}
+form{padding:23px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+form p{color:var(--sub);font-size:13px}
+.close{background:var(--secondary);border-radius:50%;width:30px;height:30px}
+.err{font-size:13px;color:var(--destructive)}
+.err:empty,#toast:empty{display:none}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#172756;color:white;padding:11px 17px;font-size:13px;border-radius:12px;width:max-content;max-width:90%;pointer-events:none;z-index:3}
+footer{display:flex;align-items:center;gap:6px;justify-content:center;color:var(--sub);padding:21px 0;font-size:12px}
+.reading{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:19px;margin-top:18px}
+.shot{background:#16294f;color:#ecf6ff;padding:17px;border-radius:16px;min-width:0;position:relative;overflow:hidden;background-image:radial-gradient(ellipse at 100% 0%,#325d89,transparent 72%)}
+.shot small{color:#ccdcf7}
+.shot .redact{width:73px;height:9px;border-radius:4px;background:repeating-linear-gradient(-45deg,#6f84a4,#6f84a4 3px,#526989 3px,#526989 6px)}
+.hit{position:relative;flex-direction:column;align-items:flex-start;gap:0;color:white;white-space:normal;text-align:left;width:100%;margin-top:11px;border-radius:9px;border:1px dashed #8394b8;padding:10px;overflow-wrap:anywhere}
+.hit b{font-size:20px;letter-spacing:-.4px;max-width:100%}
+.hit.chosen,.hit:hover{border:1px solid #7eead4;background:#40d4b723;color:#adffee}
+.hit svg{position:absolute;top:8px;right:8px}
+.review{display:grid;gap:12px;min-width:0}
+.check{display:flex;align-items:flex-start;gap:9px;font-size:13px}
+.check input{margin-top:2px}
+.ledger{border-top:1px solid var(--edge);padding:13px 0;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 1fr 1fr;font-size:14px;gap:9px}
+.ledger>:not(:first-child){text-align:right;overflow-wrap:anywhere}
+.ledger small{display:block}
+.ledger .item{white-space:normal;text-align:left;justify-content:start;max-width:100%;gap:2px}
+.ledger .item svg{width:12px}
+.step strong,.line b{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.step .row:last-child{min-width:0}
+.step .row:first-child{flex:none}
+.layout>aside.stack{align-items:start}
+.layout>aside.stack>.panel:only-child{grid-column:1/-1}
+
+.ledger.head{border:none;font-size:12px;margin-top:8px;color:var(--sub)}
+.ledger:last-child{padding-bottom:0}
+.audit{border-left:2px solid var(--edge);padding:0 0 15px 19px;position:relative;margin-left:7px}
+.audit:last-child{padding-bottom:0}
+.audit:before{content:"";position:absolute;left:-6px;top:7px;width:10px;height:10px;background:var(--card);border:2px solid var(--brand);box-sizing:border-box;border-radius:50%}
+.audit p{font-size:13px;color:var(--sub);margin-top:3px}
+.blank{padding:32px 0;text-align:center;color:var(--sub)}
+[hidden]{display:none!important}
+@media(max-width:960px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .layout>aside{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pad{padding:19px}
+  nav{gap:20px;margin-left:15px}
+  .title{margin:17px 0 14px}
+  .hero>svg{width:72%}
+}
+@media(max-width:680px){
+  body{--gap:14px}
+  .wrap{width:93%}
+  header .wrap{flex-wrap:wrap;gap:3px;padding-top:11px}
+  .brand{font-size:16px}.brand b{width:28px;height:28px}
+  nav{order:3;width:100%;justify-content:space-between;margin:0;gap:10px}
+  nav button{height:44px;font-size:13px}
+  .title h1{font-size:21px;letter-spacing:-.6px}
+  .date{padding-left:8px;margin-left:0;font-size:12px}
+  .title .btn{font-size:12px;padding:0 11px;min-height:33px}
+  .title .btn svg,.title .badge,.date i{display:none}
+  .hero{padding:16px}
+  .hero>svg{width:77%;opacity:.82;mask-image:linear-gradient(90deg,transparent 6%,#000 78%)}
+  .hero .sum{font-size:27px;margin:4px 0 10px}
+  .hero .row:last-child{gap:6px 9px;font-size:12px}
+  .hero .row:last-child span+span{padding-left:9px}
+  .layout>aside,.reading{grid-template-columns:minmax(0,1fr)}
+  .pad{padding:15px}
+  .tabs{gap:7px;justify-content:space-between;padding:0 14px}
+  .tabs button{font-size:13px;gap:5px;min-height:48px}
+  .tabs svg{width:16px}
+  .valuation{grid-template-columns:minmax(0,1fr);padding:13px 15px;gap:10px;margin:14px 0}
+  .range{margin:22px 10px 21px}
+  .small,.sample,.step small,small{font-size:11.5px}
+  .sample{gap:6px;grid-template-columns:17px minmax(0,1fr) auto minmax(57px,auto)}
+  .heading .btn{padding:0 9px;font-size:12px}
+  .heading h2,h2{font-size:16px}
+  .foot .actions{width:100%;flex-wrap:nowrap}
+  .foot .btn{flex:1;padding:0 11px;font-size:13px;min-height:36px}
+  .toggle button{padding:6px 10px;font-size:12px}
+  .ledger{font-size:12px;gap:4px;grid-template-columns:1.2fr 1fr 1fr}
+  .ledger small{font-size:11px}
+  .reading{gap:13px}
+  .shot{padding:12px}
+  .hit{padding:7px 10px;margin-top:8px}
+  form{padding:16px;gap:12px}
+  .btn{font-size:13px;padding:0 13px}
+  footer{font-size:11px}
+}
+@media(max-width:380px){
+  .tabs svg{display:none}
+  .ledger{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 12px;padding:10px 0}
+  .ledger>:first-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+  .ledger>:nth-child(2){text-align:left}
+  .ledger.head>:first-child{display:none}
+  .ledger.head{padding:4px 0 6px}
+  .ledger>:last-child small{display:block}
+  .step .row{gap:5px}
+  .step .mark{width:32px;height:34px}
+  .step strong{font-size:12px}
+  .reading{margin-top:10px}
+  .title .date{border:none;padding:0}
+  .title .row{gap:6px}
+  .sample{font-size:11px}
+  .date{font-size:11px}
+  .hero .row:last-child{display:grid}
+  .hero .row:last-child span+span{padding:0;border:0}
+}
+
+.ledger.debt{background:var(--secondary);padding:10px;border-radius:10px}
+.risk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.risk .box b{display:block;font-size:clamp(14px,1.6vw,20px);margin:6px 0;overflow-wrap:anywhere}
+.sim input[type=range]{accent-color:var(--brand);padding:0;border:none;height:24px;margin:8px 0}
+.sim label{font-size:14px}
+.note{padding:10px 13px;margin-top:10px;border-radius:10px;font-size:13px}
+.sampleWrap{display:flex;align-items:center;gap:12px;border-top:1px solid var(--edge)}
+.sampleWrap .sample{flex:1;min-width:0;border:0}
+.sampleWrap span{overflow-wrap:anywhere}
+.sampleWrap .link{font-size:12px}
+.quick{padding:16px 0 0}
+.quick button{font-size:13px}
+.crop-mask{opacity:.33;border-style:dashed}
+@media(max-width:680px){
+ nav{gap:3px}
+ nav button{font-size:12px}
+ .risk{grid-template-columns:minmax(0,1fr)}
+ .risk .box{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+ .risk .box b{margin:0}
+ .sampleWrap{gap:6px}
+ .sample{grid-template-columns:16px minmax(0,1fr) auto}
+ .sample small{grid-column:2;grid-row:2}
+ .sample b{grid-column:3;grid-row:1/3}
+ .sample input{grid-row:1/3}
+ .sample{row-gap:1px;padding:6px 0}
+ .brand{font-size:15px}
+ .demo{gap:12px}
+}
+@media(max-width:380px){
+ .demo button{font-size:11px}
+ .demo svg{display:none}
+ .sim .line{font-size:12px}
+ .risk .box b{font-size:13px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap split">
+  <div class="brand"><b>财</b>家庭财务</div>
+  <nav aria-label="家庭资产">
+    <button data-do="tab:update">智能更新</button><button data-do="tab:draft">快照草稿</button><button data-do="tab:risk">变化分析</button><button data-do="tab:privacy">隐私记录</button>
+  </nav>
+  <div class="row demo"><button data-do="settings" class="link">演示设置</button><button data-do="reset" class="muted small">重置演示</button></div>
+</div></header>
+<main id="app" class="wrap"></main>
+<footer>离线交互演示 · 示例行情与模拟识别 · 不连接任何外部服务</footer>
+<dialog id="panel" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const app=document.querySelector('#app'), panel=document.querySelector('#panel');
+const icons={
+  home:'M2 11l10-8 10 8M5 9v12h5v-7h4v7h5V9',
+  car:'M3 18v-6l2-2 2-6h10l2 6 2 2v6H3M5 10h14M6 14h2m8 0h2M5 18v2m14-2v2',
+  scan:'M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4M3 15v4q0 2 2 2h4m6 0h4q2 0 2-2v-4M3 12h18M8 8h8m-8 8h6',
+  eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+  hide:'M3 3L21 21M9 5Q17 3 22 12L19 16M5 8L2 12Q8 21 16 18M10 10a3 3 0 0 0 4 4',
+  shield:'M12 2l8 4v6q0 6-8 10-8-4-8-10V6zM9 12l2 2 4-4',
+  right:'M9 6l6 6-6 6',down:'M6 9l6 6 6-6',arrow:'M4 12h16m-6-6 6 6-6 6',close:'M6 6l12 12M18 6 6 18',
+  stock:'M3 18l7-8 4 4 7-9 M14 5h7v7 M3 21h18',
+  bank:'M2 9l10-6 10 6H2 M5 12v6M12 12v6M19 12v6M3 21h18',
+  cash:'M20 8H5a2 2 0 0 1 0-4h12v4 M3 6v12q0 2 2 2h15V8 M20 12h-5a2 2 0 1 0 0 4h5',
+  sync:'M4 11a8 8 0 0 1 13-5l3 3m0-5v5h-5M20 13a8 8 0 0 1-13 5l-3-3m0 5v-5h5',
+  ai:'M10 4Q11 13 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4ZM19 2v6M16 5h6',
+  check:'M4 12l5 5L20 6',lock:'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+  reset:'M3 5v6h6 M3 11a9 9 0 1 1 2 7',
+};
+function icon(k,size=17){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${icons[k]}"/></svg>`}
+function btn(action,label,cls='btn',attrs=''){return `<button type="button" class="${cls}" data-do="${action}" ${attrs}>${label}</button>`}
+function line(name,value){return `<div class="split line"><span>${name}</span><b>${value}</b></div>`}
+const badge=(text,cls='')=>`<span class="badge ${cls}">${text}</span>`;
+const total=a=>a.reduce((x,y)=>x+y,0);
+const money=n=>hidden?'••••••':(n<0?'−':'')+'¥'+format(n);
+function format(n){
+ const v=Math.abs(n);
+ return Math.floor(v/100).toLocaleString('en-US')+(v%100?'.'+String(v%100).padStart(2,'0'):'');
+}
+const change=n=>hidden?'••••':!n?'无变化':`<span class="${n>0?'pos':'neg'}">${n>0?'+':''}${money(n)}</span>`;
+const input=(name,title,n)=>`<label>${title}<input type="text" name="${name}" inputmode="decimal" required maxlength="13" value="${format(n).replaceAll(',','')}" autocomplete="off"></label>`;
+function cents(str){
+ const [a,b='']=str.trim().split('.');
+ if(!/^\d{1,10}(\.\d{1,2})?$/.test(str.trim()))throw Error('请填写非负金额，最多保留两位小数。');
+ return Number(a)*100+Number(b.padEnd(2,'0'));
+}
+let timer;
+function notify(text){
+ const toast=document.querySelector('#toast');clearTimeout(timer);toast.textContent=text;
+ timer=setTimeout(()=>toast.textContent='',2600);
+}
+function modal(title,body,confirm,submit,back=''){
+ panel.innerHTML=`<form><div class="split"><h2 id="dialogTitle">${title}</h2>${btn('close',icon('close'),'close','aria-label="关闭"')}</div>
+ ${body}<div class="err" role="alert"></div>
+ <div class="actions">${back||btn('close',confirm?'取消':'知道了')}${confirm?`<button class="btn primary" type="submit">${confirm}</button>`:''}</div></form>`;
+ const form=panel.querySelector('form');
+ form.onsubmit=e=>{e.preventDefault();try{submit?.(form)}catch(err){form.querySelector('.err').textContent=err.message}};
+ if(!panel.open)panel.showModal();
+ panel.scrollTop=0;panel.querySelector('.close').focus({preventScroll:true});
+ return form;
+}
+
+// 纯矢量江岸插画，宽屏和手机保留右侧的桥和楼群。
+function skyline(){
+ const towers=[[153,22,33],[189,36,15],[220,46,26],[256,33,33],[282,55,18],[310,29,28],[362,39,20],[414,24,25],[555,25,30],[581,38,16],[603,65,25],[632,51,14],[648,85,22],[675,37,22],[698,57,19],[724,73,21],[749,40,34],[782,54,22],[802,27,30]];
+ return `<svg viewBox="0 0 820 185" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+ <defs>
+  <linearGradient id="sky" x2=".22" y2="1"><stop stop-color="#293978"/><stop offset=".47" stop-color="#888ae3"/><stop offset=".77" stop-color="#ffb9ac"/><stop offset="1" stop-color="#ffe7ac"/></linearGradient>
+  <linearGradient id="river" x2=".1" y2="1"><stop stop-color="#b6b5fa"/><stop offset="1" stop-color="#4457b1"/></linearGradient>
+  <linearGradient id="mist"><stop stop-color="#172756"/><stop offset=".55" stop-color="#172756" stop-opacity=".3"/><stop offset=".85" stop-color="#172756" stop-opacity="0"/></linearGradient>
+  <pattern id="windows" width="7" height="9" patternUnits="userSpaceOnUse"><path d="M1 1h2v3H1Z" fill="#ffdda5"/><path d="M4 6h2v2H4Z" fill="#9dacf6"/></pattern>
+  <path id="tower" fill="#283572" d="M-9 20L-4 -48H4L10 20H6L0 -27 -5 20Z"/>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H820V133H0z"/>
+ <circle cx="537" cy="84" r="47" fill="#ffe9c5" opacity=".18"/><circle cx="537" cy="84" r="32" fill="#ffefd1"/>
+ <path d="M273 47h142l-96 5zm196 20h67l-56 3zm92-38h162l-98 5zm47-11h57l-31 2z" fill="#ffdfdc" opacity=".55"/>
+ <path fill="#958cdb" opacity=".72" d="M0 115L172 49l94 41 57-16 43 17 59-7 43 17 20-5 48 13 71-37 44 6 70-22 99 31v52H0Z"/>
+ <path fill="#6669bd" d="M0 65l151 21 120-14 122 35 56-8 74 21 30-13 47-6 106-34 48 8 66-30v87H0Z"/>
+ <path fill="url(#river)" d="M0 125h820v65H0z"/>
+ <path fill="#ffdbb8" opacity=".6" d="M464 126h125l-54 3 41 3-74 3 52 4-93 3 45-6-42-1 50-6zm27 20h54l-29 3zm-42 11h88l-76 3z"/>
+ ${towers.map(([x,h,w],i)=>`<g transform="translate(${x} ${126-h})">
+ <rect width="${w}" height="${h}" fill="${['#3d458f','#5158ac','#353e85'][i%3]}"/>
+ <rect x="2" y="5" width="${w-4}" height="${h-6}" fill="url(#windows)" opacity="${i%2?.66:.27}"/>
+ <path d="M0 0l6 4v${h-4}H0z" fill="#2c3878"/><path d="M0 ${h+1}l${w} 2 -4 ${h*.42} -5 5z" fill="#394598" opacity=".32"/></g>`).join('')}
+ <path d="M658 42V19m77 36V34" stroke="#343b85" stroke-width="2"/>
+ <path d="M690 125Q705 76 711 19L724 125Z" fill="#242d6a"/><path d="M705 108L711 23l5 88" fill="url(#windows)"/>
+ <g transform="translate(0 110)">
+ <g stroke="#ffe6c7" stroke-width="1" fill="none">${[398,569].map(x=>Array.from({length:7},(_,i)=>`<path d="M${x-(i+1)*12} 3L${x} -43L${x+(i+1)*12} 3"/>`).join('')).join('')}</g>
+ <use href="#tower" x="398"/><use href="#tower" x="569"/>
+ <path d="M215 3H784" stroke="#ffdeb2" stroke-width="4"/><path d="M215 7H784" stroke="#232e69" stroke-width="6"/>
+ </g>
+ <g fill="#dbe4ff" opacity=".7"><path d="M305 145h92v1h-92zm67 10h51v2h-51zm243-17h82v1h-82zm-62 24h78v1h-78zm-153 9h43v1h-43z"/></g>
+ <path d="M820 124q-49-12-92 7t-114 21q-85 9-154 33h360" fill="#344295"/>
+ <path d="M820 142q-33-14-95 1t-91 24q-31 4-84 18h270" fill="#1f2e68"/>
+ <g fill="#182553">${[654,675,692,740,758,765,803,820].map((x,i)=>`<circle cx="${x}" cy="${172-(x-650)*.15}" r="${12+(i%3)*5}"/>`).join('')}</g>
+ <path d="M463 36q6-3 10 3 4-6 10-4m-39 16q4-2 7 2 3-4 7-3" fill="none" stroke="#444282" stroke-width="2"/>
+ <path fill="url(#mist)" d="M0 0h820v185H0z"/>
+ </svg>`;
+}
+const art=skyline(),people=['Husband','Wife'];
+const names={home:'自住房产',car:'家庭用车',stock:'股票及基金',cash:'现金及活期',bank:'定期存款及银行理财',fund:'公积金及养老金',debt:'房贷余额'};
+const base={home:[187200000,124800000],car:[6790000,6790000],stock:[20200000,12600000],cash:[17698225,11700000],bank:[8000000,12000000],fund:[9200000,6990000],debt:[61438164,61438163]};
+const liquid=['stock','cash','bank'],keys=Object.keys(names),tasks=['home','car','stock'];
+const market={
+ home:{title:'杭州 · 云栖里',details:'建筑面积 120 ㎡',factor:120,unit:'元/㎡',type:'同小区成交',fields:['杭州市 · 云栖里（虚构）','2026 年第三季度','住宅 · 110–130 ㎡'],
+ data:[['同户型 · 中楼层','09.22',25800],['相近户型 · 南向','09.12',26400],['同户型 · 高楼层','08.28',26900],['挂牌未成交','09.26',29700]],
+ fresh:[['同户型 · 中楼层','09.30',26200],['同户型 · 南向','09.24',26700],['相近户型 · 高楼层','09.16',27200],['挂牌未成交','09.28',29500]]},
+ car:{title:'新能源 SUV',details:'2023 年上牌 · 4.5 万公里',factor:1,unit:'元',type:'同款车成交',fields:['杭州市 · 新能源 SUV 示例款','2023 年款 · 4–5 万公里','2026 年第三季度'],
+ data:[['同年款 · 4.9 万公里','09.20',129800],['同年款 · 4.6 万公里','09.10',132600],['同年款 · 4.1 万公里','08.27',137000],['车商挂牌未成交','09.18',145000]],
+ fresh:[['同年款 · 4.8 万公里','09.29',130200],['同年款 · 4.4 万公里','09.25',133900],['同年款 · 4.2 万公里','09.21',135300],['车商挂牌未成交','09.26',144500]]}
+};
+// 截图仅使用内置的示例数值，每次都替换该成员的总额。
+const examples={
+ stock:[['证券总资产','股票及基金市值',[21380000,12920000],[20640000,12650000]],['持仓市值','昨日收益',[20640000,12650000],[16800,21600]]],
+ cash:[['本期收入','可用活期余额',[7500000,4100000],[17700352,11692700]]],
+ bank:[['定期及理财合计','累计收益',[8100000,12200000],[100000,200000]]]
+};
+let source,ocr,legacy,samples,issue,scan,crop,scenario;
+const asOf='2026-09-30';
+const stale=date=>Date.parse(asOf)-Date.parse(date)>90*86400000;
+const escapeHTML=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function seed(k,fresh=false){
+ return market[k][fresh?'fresh':'data'].map(([label,d,n],i)=>({
+  label,date:'2026-'+d.replace('.','-'),price:n*100,listing:i===3,origin:fresh?'行情示例':'手录示例'
+ }));
+}
+function settings(){
+ const select=(name,label,value,items)=>`<label>${label}<select name="${name}">${Object.entries(items).map(([key,text])=>`<option value="${key}" ${value===key?'selected':''}>${text}</option>`).join('')}</select></label>`;
+ modal('切换演示场景',`<p>以下选项仅用于试用。行情源、图片与识别结果全部模拟。</p>
+ ${select('src','行情服务',source,{off:'未配置 · 只手动录入',ok:'已配置 · 查询成功',timeout:'已配置 · 查询超时',fail:'已配置 · 查询失败'})}
+ ${select('ocr','浏览器本地识别',ocr,{ok:'可用',off:'识别组件未加载',fail:'图像模糊 · 识别失败'})}
+ <label class="check"><input name="legacy" type="checkbox" ${legacy?'checked':''} ${entries.car?'disabled':''}>模拟车辆只有家庭合计，份额未分配</label>
+ <small>房产示例为 60% / 40%。已核对车辆时，先撤销该项再切换旧快照。</small>`,
+ '应用设置',form=>{
+  source=form.elements.src.value;ocr=form.elements.ocr.value;legacy=form.elements.legacy.checked;
+  base.car=legacy?[0,0,13580000]:[6790000,6790000];
+  scan='start';issue={};panel.close();render();
+ });
+}
+let tab,focusKey,category,owner,member,hidden,frozen,entries,events,selected,shot,hit;
+function choose(k){
+ scan='start';crop=0;focusKey=k;
+ if(liquid.includes(k))category=k;
+ shot=0;hit=-1;
+}
+function reset(){
+ source='off';ocr='ok';legacy=false;base.car=[6790000,6790000];
+ scenario={home:0,stock:false,lost:0,months:6};
+ samples={home:seed('home'),car:seed('car')};issue={};
+ document.querySelector('header [data-do=settings]').disabled=false;tab='update';owner=0;member=-1;hidden=false;frozen=false;entries={};events=[];
+ samples.home.push({label:'同户型 · 历史成交',date:'2026-06-19',price:2530000,origin:'手录示例'});
+ selected={home:[true,true,true,false,false],car:[true,true,true,false]};
+ choose('home');render();
+}
+const current=k=>entries[k]?.pair||base[k];
+const net=(data,i=-1)=>total(keys.map(k=>(k==='debt'?-1:1)*(i<0?total(data(k)):data(k)[i])));
+const original=net(k=>base[k]);
+const done=()=>tasks.filter(k=>entries[k]).length;
+const pending=()=>tasks.find(k=>!entries[k]);
+function nextStep(){
+ const next=pending();
+ return btn(next?'pick:'+next:'tab:draft',(next?'核对'+names[next]:'查看快照')+icon('arrow',15),'link');
+}
+function record(label,note){events.unshift({label,note,time:new Date().toLocaleTimeString("zh-CN",{hour12:false})})}
+function keep(k,pair,source,basis){
+ entries[k]={pair,source,basis};
+ record(names[k]+' · '+source,'只改演示草稿，未写入真实账本。');
+ panel.close();render();
+ const tabs=app.querySelector('.tabs');
+ if(tabs && tabs.getBoundingClientRect().top<0)tabs.scrollIntoView({block:'start'});
+ notify(names[k]+'已核对，可在快照草稿撤销');
+}
+function erase(k){
+ delete entries[k];record(names[k]+' · 撤销','已恢复核对前的金额。');
+ panel.close();render();notify('已恢复原草稿金额');
+}
+function sampleRows(k){return samples[k]}
+function estimate(k){
+ const rows=sampleRows(k).filter((r,i)=>selected[k][i]&&!r.listing&&!stale(r.date));
+ const prices=rows.map(r=>r.price).sort((a,b)=>a-b);
+ const n=prices.length;
+ const median=n?Math.round((prices[Math.floor(n/2)]+prices[Math.floor((n-1)/2)])/2):0;
+ return {n,median,price:median*market[k].factor,prices,rows};
+}
+function editSample(k,index=-1){
+ const original=samples[k][index];
+ const v=original||{label:'',date:asOf,price:0};
+ const f=modal(original?'编辑成交样本':'新增成交样本',`
+ <div class="grid"><label>成交日<input required type="date" max="${asOf}" name="date" value="${v.date}"></label>
+ ${input('price',k==='home'?'单价（元/㎡）':'成交价（元）',v.price)}</div>
+ <label>简短备注（选填）<input name="memo" type="text" maxlength="32" value="${escapeHTML(v.label)}" placeholder="如同户型、中楼层"></label>
+ <p>仅记录同类成交，不含挂牌报价。请勿填写姓名、门牌号或车牌。距季末超过 90 天的成交不参与估算。</p>
+ <div id="age" class="small"></div>`,'保存样本',form=>{
+   const price=cents(form.elements.price.value),date=form.elements.date.value;
+   if(price<=0||price>(k==='home'?50000000:999999999999))throw Error('价格超出范围，请检查单位。');
+   const r={label:form.elements.memo.value.trim()||'手动成交',date,price,origin:'手录'};
+   if(samples[k].some((x,i)=>i!==index&&x.date===date&&x.price===price&&x.label===r.label))throw Error('该成交样本已存在。');
+   const i=original?index:samples[k].length;
+   samples[k][i]=r;selected[k][i]=!stale(date);
+   panel.close();render();notify(stale(date)?'已保存，样本超过 90 天，未计入':'已保存样本，估值待确认');
+ },original?btn('delete:'+index,'删除样本','btn neg')+btn('close','取消'):'');
+ f.oninput=()=>f.querySelector('#age').textContent=stale(f.elements.date.value)?'该成交距季末已超过 90 天。':'';
+ if(!original)f.elements.price.value='';f.oninput();
+}
+function summary(){
+ return `<section class="hero">${art}
+ <div class="row">家庭净资产 ${btn('eye',icon(hidden?'hide':'eye',18),'eye','aria-label="'+(hidden?'显示金额':'隐藏金额')+'"')} ${badge(frozen?'演示已归档':'快照草稿')}</div>
+ <div class="sum" aria-live="polite">${money(net(current)).replace('¥','<span>¥</span>')}</div>
+ <div class="row"><span><small>原草稿　</small>${money(original)}</span><span><small>本次调整　</small><b>${change(net(current)-original)}</b></span></div></section>`;
+}
+function progress(){
+ return `<section class="panel pad"><div class="split"><h2>本季核对</h2><div class="row"><div class="progress">${tasks.map((_,i)=>`<i class="${i<done()?'on':''}"></i>`).join('')}</div><small>${done()} / 3</small></div></div>
+ <div class="steps">${tasks.map(k=>`<button class="step ${tab==='update'&&focusKey===k?'active':''}" data-do="pick:${k}">
+ <span class="row"><span class="mark ${k}">${icon(k,21)}</span>
+ <span><b>${names[k]}</b><small>${entries[k]?.source||(k==='stock'?'手填或读取截图':'待确认估值')}</small></span></span>
+ <span class="row"><strong>${money(total(current(k)))}</strong>${entries[k]?'<span class="pos">'+icon('check')+'</span>':icon('right',14)}</span></button>`).join('')}</div>
+ <div class="rule"><div class="split"><small>现金、理财与房贷</small><span class="small pos">已计入原草稿</span></div>
+ ${['cash','bank','debt'].map(k=>line(k=== 'bank'?'定期及银行理财':names[k],money(total(current(k))*(k==='debt'?-1:1)))).join('')}</div>
+ <div class="rule">${btn(pending()?'pick:'+pending():'tab:draft',(pending()?'核对'+names[pending()]:'查看快照')+icon('arrow'),'btn wide')}</div>
+ </section>`;
+}
+function privacy(){
+ return `<section class="panel pad privacy"><h3 class="row">${icon('shield',19)}隐私保护</h3>
+ <p>手录成交样本和估值比较在本地完成。图片在浏览器内裁剪和识别，确认后只提交汇总金额。</p>
+ ${btn('tab:privacy','查看隐私记录 '+icon('right',14),'link')}</section>`;
+}
+function range(k,v){
+ const {prices,median,n}=v;
+ if(!n)return '<p class="small">至少选择一笔成交样本。</p>';
+ const lo=prices[0],hi=prices[n-1];
+ const at=x=>hi===lo?50:10+80*(x-lo)/(hi-lo);
+ return `<div><div class="range" role="img" aria-label="样本区间 ${money(lo)} 至 ${money(hi)}，中位数 ${money(median)}">
+ <em class="lo">${money(lo)}</em><em class="hi">${money(hi)}</em>
+ <i class="band" style="left:${at(lo)}%;width:${at(hi)-at(lo)}%"></i>
+ ${prices.map(p=>`<i class="dot" style="left:${at(p)}%"></i>`).join('')}
+ <i class="pin" style="left:${at(median)}%"><em>中位数</em></i></div></div>`;
+}
+function marketResult(k){
+ const m=market[k],v=estimate(k),house=k==='home',old=total(base[k]),diff=v.price-total(current(k));
+ let note='';
+ if(v.n<2)note='可比成交不足两笔，暂不建议采用。可恢复样本、手填或沿用原值。';
+ else if(house)note=`这 ${v.n} 笔成交的单价中位数为 ${money(v.median)}/㎡，按 120 ㎡ 折算。挂牌价未计入，楼层与装修差异仍需核对。`;
+ else note=`成交中位数${v.price===old?'与折旧估值一致':'比折旧估值'+(v.price>old?'高 ':'低 ')+money(Math.abs(v.price-old))}。车况和电池健康度未计入，可沿用二期折旧值。`;
+ return `<div class="valuation"><div><small>${v.n>=2?'参考估值':'仅供参考'} · ${v.n} 笔成交</small>
+ <div class="big">${v.n?money(v.price):'—'}</div>
+ <div class="small">${v.n?'较当前草稿　'+change(diff):'未选择样本'}</div></div>${range(k,v)}</div>
+ <details class="samples" open><summary>${m.type} · ${m.unit}<span class="row small">样本筛选 ${icon('down',15)}</span></summary>
+ <div class="split wrapline" style="padding:3px 0 8px"><small>季末前 90 天内 · 挂牌价不计入</small>${btn('add:'+k,'＋ 新增样本','link')}</div>
+ ${sampleRows(k).map(({label,date,price,listing,origin},i)=>`<div class="sampleWrap"><label class="sample">
+ <input type="checkbox" data-sample="${i}" ${selected[k][i]?'checked':''} ${listing||stale(date)||frozen?'disabled':''}>
+ <span>${escapeHTML(label)}</span><small>${date.slice(5).replace('-','.')} · ${stale(date)?'<span class="neg">超过 90 天</span>':listing?'挂牌':origin}</small><b>${money(price)}</b></label>
+ ${listing||origin==='行情示例'?'':btn('sample:'+i,'编辑','link')}</div>`).join('')}
+ </details>
+ <div class="tip">${icon('ai',18)}<div><strong>本地解读</strong>${note}</div></div>
+ <div class="foot split wrapline">
+ <small>${house?'原草稿':'二期折旧值'}　${money(old)}</small>
+ <div class="actions">${btn('manual:'+k,'手动填写','link')}${btn('old:'+k,house?'沿用原值':'沿用折旧')}${btn('apply:'+k,'采用估值','btn primary',v.n<2?'disabled':'')}</div></div>`;
+}
+function pricing(k){
+ const m=market[k];
+ return `<div class="split heading wrapline"><div><div class="row"><h2>${m.title}</h2>${badge(source==='off'?'手录模式':'模拟行情')}</div>
+ <small>${m.details} · 2026 年第三季度</small></div>
+ ${source==='off'?btn('settings','行情源未配置 '+icon('right',14),'link'):btn('query:'+k,icon('sync',15)+'更新行情')}</div>
+ ${issue[k]?`<div role="alert" class="note warn">查询${issue[k]}。已保留原样本和草稿，可以重试或手动添加成交。</div>`:''}
+ <div id="market">${marketResult(k)}</div>`;
+}
+function query(k){
+ if(source==='off')return;
+ const m=market[k],fields=k==='home'?['城市与小区','季度','类型与面积段']:['城市与车型','年款与里程段','季度'];
+ const html=`<p>本次模拟接收方为 <b>market.example</b>。以下字段会用于查询成交样本，授权仅限这一次。</p>
+ <div class="box"><h3>拟发送的内容</h3>${m.fields.map((v,i)=>line(fields[i],v)).join('')}</div>
+ <p>不发送姓名、门牌号、车牌、估值、备注、余额、流水或截图。估值与解读在本地计算，不调用大模型。</p>
+ <label class="check"><input type="checkbox" name="allow">我已核对字段，允许本次模拟查询</label>
+ <small>本次演示无网络请求。取消后仍可手动录入。</small>`;
+ const form=modal('查询前确认',html,'模拟查询',()=>{
+  if(!form.elements.allow.checked)return;
+  issue[k]=source==='timeout'?'超时':source==='fail'?'失败':'';
+  record(names[k]+' · 模拟查询'+(issue[k]||'成功'),'market.example · '+fields.join(' / ')+'。实际外发 0 次。');
+  if(!issue[k]){
+   const prev=samples[k].map((r,i)=>[r,selected[k][i]]).filter(([r])=>r.origin!=='行情示例'&&!r.listing);
+   const fresh=seed(k,true);
+   samples[k]=[...fresh,...prev.map(([r])=>r)];
+   selected[k]=[true,true,true,false,...prev.map(()=>false)];
+  }
+  panel.close();render();
+  if(!issue[k])notify('已选新样本，手录记录仍保留，草稿未变');
+ });
+ const submit=form.querySelector('[type=submit]');
+ submit.disabled=true;form.elements.allow.onchange=()=>submit.disabled=!form.elements.allow.checked;
+}
+function manual(k){
+ const v=current(k);
+ const form=modal('手动填写 · '+names[k],`<p>${v[2]?'原家庭合计尚未分配，请核实两人份额。':''}填写两人各自的完整份额。共同资产请勿重复填写。</p>
+ <div class="grid">${people.map((p,i)=>input('p'+i,p+'（元）',v[i])).join('')}</div>
+ <div id="preview" class="box" aria-live="polite"></div>`,'确认金额',()=>{
+  const pair=values();keep(k,pair,'手动填写','分别核对两人汇总余额。');
+ });
+ function values(){return [cents(form.elements.p0.value),cents(form.elements.p1.value)]}
+ form.oninput=()=>{
+   const el=form.querySelector('#preview');
+   try{const sum=total(values());el.innerHTML=line('家庭合计',money(sum))+line('本次调整',change(sum-total(v)))}catch(e){el.textContent=e.message}
+ };if(v[2])for(const el of form.querySelectorAll('input'))el.value='';form.oninput();
+}
+function confirmMarket(k,old){
+ const v=estimate(k),price=old?total(base[k]):v.price;
+ if(!old&&v.n<2)return;
+ const basis=old?(k==='car'?'沿用按车龄和里程计算的折旧值。':'沿用房产原估值。'):
+  '成交样本 · '+v.rows.map(r=>r.date+' '+money(r.price)).join('、')+'。中位数 '+money(v.median)+(k==='home'?'/㎡ × 120 ㎡':'')+'。';
+ const before=current(k),sum=total(before);
+ const split=before[2]||!sum;
+ const wife=split?0:Number(BigInt(price)*BigInt(before[1])/BigInt(sum));
+ const pair=split?[0,0,price]:[price-wife,wife];
+ const detail=split?'没有已知份额。本次保留家庭合计，个人页显示未分配。可手动填写两人份额。':'按当前份额分配，分以下的尾差归 Husband。';
+ modal('确认'+names[k],`<p>${basis}</p><div class="box">${line('当前草稿',money(sum))}${line('确认后估值',money(price))}${line('净资产变化',change(price-sum))}</div>
+ <p>${detail}</p>${split?'':people.map((p,i)=>line(p+' · '+(before[i]/sum*100).toFixed(1)+'%',money(pair[i]))).join('')}`,
+ '更新草稿',()=>keep(k,pair,old?'沿用原值':'参考成交价',basis));
+}
+function toggle(values,labels,active,action){
+ return `<div class="toggle">${values.map((v,i)=>btn(action+':'+v,labels[i],v===active?'active':'','aria-pressed="'+(v===active)+'"')).join('')}</div>`;
+}
+function localScan(k,sample,choices,target){
+ const heading=`<div class="box foot"><div class="split wrapline"><b>浏览器本地识别</b>${badge('图片不外发','ok')}</div>
+ <p class="small" style="margin-top:7px">试用只用内置样例。正式流程在浏览器内裁剪与识别，原图、裁剪图和文字均不上传。保存时只提交确认的余额。</p></div>`;
+ if(ocr==='off'||scan==='failed'){
+  return heading+`<div role="alert" class="note warn">${ocr==='off'?'本地识别组件未加载。':'未读到清晰的金额。'}草稿未修改，请手动填写。</div>
+  <div class="actions foot">${ocr==='off'?btn('settings','演示设置'):btn('start','重新选图')}${btn('manual:'+k,'改为手填','btn primary')}</div>`;
+ }
+ if(scan==='start')return heading+`<div class="box foot"><div class="split wrapline"><b>1 · 选择示例截图</b><small>${people[owner]} · ${names[k]}</small></div>
+ <div class="actions foot">${btn('old:'+k,'沿用原值')}${btn('selectShot:0',icon('scan')+'选择示例图','btn primary')}${k==='stock'?btn('selectShot:1','示例图 2'):''}</div></div>`;
+ return heading+`<div class="reading">
+ <div class="shot"><div class="split"><span>示例截图 · 09.30</span><span class="redact"></span></div>
+ ${choices.map((label,i)=>btn('crop:'+i,'<small>'+label+'</small><b>'+money(sample[2+i][owner])+'</b>','hit '+(crop===i?'chosen':'crop-mask'))).join('')}</div>
+ <div class="review"><h3>2 · 选择裁剪区域</h3><p class="small">点击要保留的一行，只识别高亮区域。可取消并直接手填。</p>
+ <div class="box">${choices[crop]}<div class="big">${money(sample[2+crop][owner])}</div></div>
+ <small>${crop===target?'请核对裁剪范围。':'你选择的区域可能不含目标余额。'}</small>
+ ${btn('recognize','本地识别 · 模拟','btn primary')}${btn('start','取消选图','link')}</div></div>`;
+}
+function screenshot(){
+ const k=category,sample=examples[k][shot],v=current(k),other=1-owner;
+ const choices=sample.slice(0,2);
+ const target=choices.findIndex(s=>['股票及基金市值','持仓市值','可用活期余额','定期及理财合计'].includes(s));
+ const picked=hit===-1?target:hit;
+ const amount=sample[2+picked][owner];
+ const header=`<div class="split wrapline"><h2>核对截图金额</h2>${toggle([0,1],people,owner,'owner')}</div>
+ <div class="split wrapline" style="margin-top:12px">${toggle(liquid,['股票及基金','现金及活期','定期及银行理财'],k,'category')}${btn('manual:'+k,'手动填写','link')}</div>
+`;
+ if(scan!=='read')return header+localScan(k,sample,choices,target);
+ return `${header}<div class="split foot"><b>3 · 核对识别金额</b>${btn('start','重新选图','link')}</div>
+ <div class="reading">
+ <div class="stack" style="--gap:10px">
+ <div class="shot"><div class="split"><span class="row">${icon('scan')}示例截图</span><small>09.30</small></div>
+ <div class="split" style="margin-top:10px"><small>个人信息已遮挡</small><span class="redact"></span></div>
+ ${choices.map((label,i)=>i!==crop?'':btn('hit:'+i,'<small>'+label+'</small><b>'+money(sample[2+i][owner])+'</b>'+(picked===i?icon('check',15):''),'hit '+(picked===i?'chosen':''),'aria-pressed="'+(picked===i)+'"')).join('')}</div>
+ <div class="split"><small>当前裁剪区域</small>${btn('recrop','重新裁剪','link')}</div>
+ </div>
+ <div class="review">
+ <div class="split"><b>识别结果</b>${badge('模拟识别','ok')}</div>
+ <div class="small">${picked===target?'已选「'+choices[picked]+'」，请对照季末总额。':'该数字可能不是目标余额，请重新点选。'}</div>
+ ${input('detected','本次替换 '+people[owner]+'（元）',amount)}
+ <div class="small">${people[other]} 保留 ${money(v[other])}</div>
+ <div class="box" id="readPreview" aria-live="polite"></div>
+ </div></div>
+ <div class="tip">${icon('shield',18)}<div>${k==='stock'?'只取股票及基金总市值，避免将可用现金重复计入。':k==='cash'?'使用两人实际活期总额校准流水推算值，差额不另记收支。':'使用到期处理后的定期与银行理财合计，利息不再重复增加。'}本页只使用内置样例，无需上传图片。</div></div>
+ <label class="check foot"><input type="checkbox" id="confirmRead">已核对两人的季末总额，确认替换 ${people[owner]} 的金额</label>
+ <div class="actions foot">${btn('old:'+k,'沿用原值')}${btn('applyRead','更新草稿','btn primary','disabled')}</div>`;
+}
+function bindReading(){
+ const el=app.querySelector('[name=detected]');if(!el)return;
+ const check=app.querySelector('#confirmRead'),k=category,apply=app.querySelector('[data-do=applyRead]');
+ const example=examples[k][shot],wrong=hit!==-1 && ['证券总资产','昨日收益','本期收入','累计收益'].includes(example[hit]);
+ const preview=app.querySelector('#readPreview');
+ function refresh(){
+  try{
+   const pair=[...current(k)];pair[owner]=cents(el.value);
+   preview.innerHTML=line('家庭合计',money(total(pair)))+line('本次调整',change(total(pair)-total(current(k))));
+   apply.disabled=wrong||!check.checked;
+   check.disabled=wrong;
+  }catch(e){preview.textContent=e.message;apply.disabled=true}
+ }
+ el.oninput=()=>{check.checked=false;refresh()};check.onchange=refresh;
+ apply.onclick=e=>{
+  e.stopPropagation();
+  if(apply.disabled||frozen||hidden)return;
+  const pair=[...current(k)];pair[owner]=cents(el.value);
+  keep(k,pair,'截图核对',people[owner]+' 金额已替换，'+people[1-owner]+' 保留当前余额。')
+ };
+ refresh();
+}
+function updated(k){
+ const e=entries[k];
+ if(!e)return '';
+ return `<div class="split wrapline box" style="margin-bottom:16px"><div class="row">${badge(icon('check',14)+'已核对','ok')}<b>${money(total(e.pair))}</b></div><div class="row">${btn('erase:'+k,'撤销本项','link')}${nextStep()}</div></div>`;
+}
+function workspace(){
+ const read=liquid.includes(focusKey);
+ return `<section class="panel"><div class="tabs">${['home','car','read'].map((k,i)=>{
+ const active=read?k==='read':focusKey===k;
+ return btn('pick:'+(k==='read'?category:k),icon(k==='read'?'scan':k,19)+['房产估值','车辆估值','截图录入'][i],active?'active':'','aria-pressed="'+active+'"');
+ }).join('')}</div><div class="pad">${updated(focusKey)}${read?screenshot():pricing(focusKey)}</div></section>`;
+}
+function ledger(){
+ const part=pair=>member<0?total(pair):pair[member];
+ return `<section class="panel pad">
+ <div class="split wrapline"><h2>${frozen?'已归档快照':'资产与负债'}</h2>${toggle([-1,0,1],['家庭',...people],member,'member')}</div>
+ <div class="ledger head"><span>资产 / 负债</span><span>核对前</span><span>本季金额</span></div>
+ ${keys.map(k=>{
+ const sign=k==='debt'?-1:1;
+ const a=sign*part(base[k]),b=sign*part(current(k)),missing=member>=0&&base[k][2];
+ return `<div class="ledger ${k==='debt'?'debt':''}"><span>${btn('info:'+k,names[k]+icon('right',12),'link item')}<small>${entries[k]?.source||(tasks.includes(k)?'待核对':'原草稿')}</small></span>
+ <span class="muted">${missing?'未分配':money(a)}</span><span><b>${member>=0&&current(k)[2]?'未分配':money(b)}</b><small>${missing||b===a?'—':change(b-a)}</small></span></div>`;
+ }).join('')}
+ <div class="ledger"><b>净资产</b><b>${member>=0&&legacy?'含未分配项':money(net(k=>base[k],member))}</b><b>${member>=0&&current('car')[2]?'含未分配项':money(net(current,member))}</b></div>
+ <p class="small rule">原草稿已包含已确认流水、投资净转入、房贷和公积金计划。本次调整只替换余额。点击科目可查看依据。</p>
+ </section>`;
+}
+function info(k){
+ const e=entries[k],pair=current(k);
+ const edit=!frozen&&(tasks.includes(k)||liquid.includes(k));
+ modal(names[k],`<p>${e?.basis||({cash:'已按确认流水与计划推算活期余额。',bank:'已合并定期存款与银行理财。',fund:'已计入缴存与冲抵。',debt:'已按本息计划扣减本金。'}[k]||'暂时沿用原草稿。')}</p>
+ <div class="box">${pair[2]?line('未分配',money(pair[2])):people.map((p,i)=>line(p,money(pair[i]))).join('')}${line('家庭合计',money(total(pair)))}${line('较原草稿',change(total(pair)-total(base[k])))}</div>`,
+ edit?'去核对':'',()=>{panel.close();openTask(k)},edit&&e?btn('erase:'+k,'撤销本项'):'');
+}
+function logPage(){
+ return `<section class="panel pad"><div class="split wrapline"><h2>本次隐私记录</h2>${badge('实际外发 0 次','ok')}</div>
+ <p class="muted rule">当前是离线演示。行情查询只模拟授权流程，没有调用第三方服务。截图来自内置样例，不访问本机相册。</p>
+ <div class="rule">${events.length?events.map(({label,note,time})=>`<div class="audit"><b>${label}</b> <small>${time}</small><p>${note}</p></div>`).join(''):'<p class="blank">尚无操作。查询或修改草稿后，可在这里查看记录。</p>'}</div>
+ </section>`;
+}
+function archiveBox(){
+ return `<section class="panel pad"><h2>本次调整</h2>
+ ${Object.keys(entries).map(k=>line(names[k],change(total(current(k))-total(base[k])))).join('')||'<p class="small rule">尚未更改金额。</p>'}
+ <div class="rule">${line('净资产变化',change(net(current)-original))}</div>
+ <p class="small" style="margin:12px 0">${pending()?'请完成房产、车辆与股票的核对。可沿用原值。':frozen?'演示已锁定，重置后可重新试用。':'三项均已核对，可确认本季演示快照。'}</p>
+ ${frozen?btn('reset','重新试用','btn wide'):pending()?btn('pick:'+pending(),'继续核对 '+icon('arrow'),'btn primary wide'):btn('archive','确认归档','btn primary wide')}</section>`;
+}
+function metrics(data){
+ const cash=total(data('cash'));
+ return [net(data),cash+total(data('stock'))+total(data('bank')),cash];
+}
+function riskView(){
+ const old=metrics(k=>base[k]);
+ const cards=metrics(current).map((v,i)=>`<div class="box"><span class="small">${['家庭净资产','金融资产','可用资金'][i]}</span><b>${money(v)}</b><small>${change(v-old[i])}</small></div>`).join('');
+ return `<section class="panel pad sim">
+ <div class="split wrapline"><h2>财富变化</h2><small>相对本季原草稿</small></div>
+ <div class="risk foot">${cards}</div>
+ <p class="small foot">净资产已扣负债。金融资产包括活期、股票基金、定期及银行理财。可用资金仅含活期。下方试算不会修改草稿。</p>
+ <div class="split rule"><h2>资产风险试算</h2>${btn('resetRisk','恢复默认','link')}</div>
+ <label class="split foot" for="housing">房价变动<b id="pct"></b></label>
+ <input type="range" id="housing" min="-20" max="20" step="10" value="${scenario.home}">
+ <div class="split small"><span>−20%</span><span>−10%</span><span>0%</span><span>+10%</span><span>+20%</span></div>
+ <label class="check foot"><input type="checkbox" id="fall" ${scenario.stock?'checked':''}>股票及基金市值下跌 30%</label>
+ <div class="box foot" id="shock" aria-live="polite"></div>
+ <div class="split rule wrapline"><h3>一人收入中断</h3>${toggle([0,1],people,scenario.lost,'lost')}</div>
+ <label for="months" class="split foot">中断时长<b id="term"></b></label>
+ <input type="range" id="months" min="1" max="36" step="1" value="${scenario.months}">
+ <p class="small">示例用近 12 个月已确认日常支出，剔除专项。假设另一人仍按月领取税后工资，不变卖投资。收入试算与市场跌幅分开计算。</p>
+ <div class="box foot" id="runway" aria-live="polite"></div></section>`;
+}
+function updateRisk(){
+ const [worth,financial,cash]=metrics(current);
+ const pct=scenario.home,m=scenario.months;
+ const houseDelta=Math.sign(pct)*Math.round(total(current('home'))*Math.abs(pct)/100);
+ const stockDelta=scenario.stock?-Math.round(total(current('stock'))*30/100):0;
+ const expense=2180000,income=[2500000,1500000][1-scenario.lost];
+ const gap=Math.max(0,expense-income),left=cash-m*gap;
+ document.querySelector('#pct').textContent=(pct>0?'+':'')+pct+'%';
+ document.querySelector('#term').textContent=m+' 个月';
+ document.querySelector('#shock').innerHTML=line('净资产变化',change(houseDelta+stockDelta))+line('试算净资产',money(worth+houseDelta+stockDelta))+line('试算金融资产',money(financial+stockDelta))+line('可用资金不变',money(cash));
+ document.querySelector('#runway').innerHTML=line('日常月均支出',money(expense))+line('另一人月收入',money(income))+line('每月资金缺口',money(gap))+
+ line('可用资金可支撑',gap?Math.floor(cash/gap)+' 个完整月':'收入覆盖支出')+
+ line(m+' 个月后'+(left>=0?'剩余原有资金':'仍需补足'),money(Math.abs(left)))+
+ line('届时还能支撑',gap?Math.floor(Math.max(left,0)/gap)+' 个完整月':'无需消耗本金');
+}
+function render(){
+ const draft=tab==='draft',audit=tab==='privacy',risk=tab==='risk';
+ document.querySelector('header [data-do=settings]').hidden=frozen;
+ document.querySelectorAll('nav button').forEach(b=>{
+  if(b.dataset.do==='tab:'+tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  if(b.dataset.do==='tab:update')b.hidden=frozen;
+  if(b.dataset.do==='tab:draft')b.textContent=frozen?'已归档':'快照草稿';
+ });
+ const title=risk?'变化分析':audit?'隐私记录':draft?(frozen?'季度快照':'快照草稿'):'资产智能更新';
+ const titleBtn=tab==='update'?btn('tab:draft','预览快照 '+icon('arrow',15),'btn primary'):btn('tab:'+(frozen?'draft':'update'),frozen?'查看快照':'返回更新');
+ const aside=risk?`<section class="panel pad privacy"><h3>计算说明</h3><p>本页用原草稿与当前核对值比较，季末日期为 9 月 30 日。收入中断情景仅消耗可用资金，未计入额外收益与未来支出变化。所有参数均为演示假设。</p>${btn('tab:draft','查看资产明细','link')}</section>`:audit?`<section class="panel pad privacy"><h3 class="row">${icon('lock')}数据边界</h3><p>仅保存本次试用状态，刷新即清空。没有真实姓名、房屋门牌号、车牌、银行卡号或持仓列表。</p>${btn('reset','清空并重置','link')}</section>`:draft?archiveBox():progress()+privacy();
+ const cover=`<section class="panel pad blank"><h3>金额与档案已隐藏</h3><p class="small">显示后可继续核对。</p></section>`;
+ app.innerHTML=`<div class="split title wrapline"><div class="row"><h1>${title}</h1><span class="date">2026 Q3<i style="font-style:normal"> · 09.30</i></span></div>
+ <div class="row">${badge('离线演示')}${draft&&frozen?'':titleBtn}</div></div>
+ ${summary()}
+ ${hidden?'<div style="margin-top:16px">'+cover+'</div>':`<div class="layout">${draft?ledger():audit?logPage():risk?riskView():workspace()}<aside class="stack">${aside}</aside></div>`}`;
+ if(!hidden)bindReading();if(!hidden && risk)updateRisk();
+}
+function openTask(k){
+ if(frozen){tab='draft';render();return}
+ tab='update';choose(k);render();
+ const target=app.querySelector('.tabs');
+ if(target && (target.getBoundingClientRect().top<0 || target.getBoundingClientRect().top>180))target.scrollIntoView({block:'start'});
+}
+app.addEventListener('input',e=>{
+ if(tab!=='risk'||hidden)return;
+ if(e.target.id==='housing')scenario.home=Number(e.target.value);
+ if(e.target.id==='fall')scenario.stock=e.target.checked;
+ if(e.target.id==='months')scenario.months=Number(e.target.value);
+ updateRisk();
+});
+app.addEventListener('change',e=>{
+ const id=e.target.dataset.sample;
+ if(id===undefined||hidden||frozen)return;
+ selected[focusKey][Number(id)]=e.target.checked;
+ document.querySelector('#market').innerHTML=marketResult(focusKey);
+ document.querySelector('[data-sample="'+id+'"]').focus({preventScroll:true});
+});
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-do]');if(!el||el.disabled)return;
+ const [action,k]=el.dataset.do.split(':');
+ notify('');
+ if(action==='close'){panel.close();return}
+ if(action==='reset'){
+  modal('重置试用？','<p>将清空本次核对结果和隐私记录，恢复初始示例。</p>','重置演示',()=>{panel.close();reset()});
+  return;
+ }
+ if(action==='eye'){hidden=!hidden;document.querySelector('header [data-do=settings]').disabled=hidden;render();return}
+ if(action==='tab'){tab=frozen&&k==='update'?'draft':k;render();window.scrollTo(0,0);return}
+ if(hidden)return;
+ if(action==='lost'){scenario.lost=Number(k);render();return}
+ if(action==='resetRisk'){scenario={home:0,stock:false,lost:0,months:6};render();return}
+ if(action==='member'){member=Number(k);render();return}
+ if(action==='info'){info(k);return}
+ if(frozen)return;
+ switch(action){
+  case 'settings':settings();break;
+  case 'add':editSample(k);break;
+  case 'sample':editSample(focusKey,Number(k));break;
+  case 'delete':modal('删除成交样本？','<p>移除后重新计算参考估值，已有草稿金额不会变动。</p>','确认删除',()=>{
+    samples[focusKey].splice(Number(k),1);selected[focusKey].splice(Number(k),1);panel.close();render()
+  });break;
+  case 'start':scan='start';hit=-1;render();break;
+  case 'selectShot':shot=Number(k);scan='crop';crop=examples[category][shot].slice(0,2).findIndex(x=>['股票及基金市值','持仓市值','可用活期余额','定期及理财合计'].includes(x));render();break;
+  case 'crop':crop=Number(k);render();break;
+  case 'recrop':scan='crop';render();break;
+  case 'recognize':scan=ocr==='fail'?'failed':'read';hit=crop;render();break;
+  case 'pick':openTask(k);break;
+  case 'query':query(k);break;
+  case 'owner':owner=Number(k);scan='start';hit=-1;render();break;
+  case 'category':choose(k);render();break;
+
+  case 'hit':hit=Number(k);render();break;
+  case 'manual':manual(k);break;
+  case 'apply':confirmMarket(k,false);break;
+  case 'old':
+    if(liquid.includes(k))modal('沿用原值',`<p>将两人的${names[k]}恢复为原草稿合计 ${money(total(base[k]))}，并标记为已核对。</p>`,'确认沿用',()=>keep(k,[...base[k]],'沿用原值','保留两人初始余额。'));
+    else confirmMarket(k,true);
+    break;
+  case 'erase':modal('撤销本项更新？',`<p>将${names[k]}恢复为原草稿金额 ${money(total(base[k]))}。其他科目保持不变。</p>`,'确认撤销',()=>erase(k));break;
+  case 'archive':
+    if(pending())return;
+    modal('确认本季快照',`<p>请核对 2026 年 9 月 30 日的家庭余额。确认后该演示快照将锁定，刷新或重置即可重新试用。</p>
+    <div class="box">${line('资产合计',money(net(current)+total(current('debt'))))}${line('房贷余额',money(total(current('debt'))))}${line('家庭净资产',money(net(current)))}</div>`,
+    '确认演示归档',()=>{frozen=true;member=-1;record('演示快照已锁定','仅在本页有效。');panel.close();render();notify('演示已归档')});
+    break;
+ }
+});
+document.querySelector('[data-do=reset]').insertAdjacentHTML('afterbegin',icon('reset',15));
+reset();
+</script>
+</body>
+</html>

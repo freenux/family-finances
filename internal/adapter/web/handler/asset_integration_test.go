@@ -237,3 +237,111 @@ func TestAssetPlansIntegration(t *testing.T) {
 		t.Fatal("跨季缺档时不能自动套用三个月的房贷计划")
 	}
 }
+
+func TestAssetMarketIntegration(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "market.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err = sqlite.Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	svc := usecase.NewAssetSnapshotService(sqlite.NewAssetSnapshotRepo(db))
+	renderer, err := web.NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	audits := sqlite.NewMarketAuditRepo(db)
+	h := handler.New(handler.Deps{AssetSvc: svc, Render: renderer, MarketAudit: audits, TxRepo: sqlite.NewTransactionRepo(db), Log: slog.Default()})
+	router := chi.NewRouter()
+	router.Put("/api/assets/{period}", h.SaveAssetSnapshot)
+	router.Get("/assets", h.Assets)
+	for _, tt := range []struct{ period, extra string }{
+		{"2023Q1", ""},
+		{"2024Q1", `,"Manual":{"asset.car":[100,300]},"Plans":{"Car":{"Year":2020,"Method":"old","Annual":1000}}`},
+	} {
+		t.Run(tt.period, func(t *testing.T) {
+			payload := fmt.Sprintf(`{"Period":%q,"Checked":{"asset.car":true},"Values":{"asset.car":[100,300]}%s}`, tt.period, tt.extra)
+			if _, err = db.Exec("INSERT INTO asset_quarters(period,payload) VALUES(?,?)", tt.period, payload); err != nil {
+				t.Fatal(err)
+			}
+			read := func() usecase.QuarterView {
+				t.Helper()
+				v, err := svc.Quarter(ctx, tt.period, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return v
+			}
+			put := func(ver, cmd string, want int) usecase.QuarterView {
+				t.Helper()
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, httptest.NewRequest("PUT", "/api/assets/"+tt.period, strings.NewReader(fmt.Sprintf(`{"version":%q,%s}`, ver, cmd))))
+				if rec.Code != want {
+					t.Fatalf("got = %d, %s; want %d", rec.Code, rec.Body.String(), want)
+				}
+				var v usecase.QuarterView
+				if want == 200 {
+					if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return v
+			}
+			v := read()
+			if v.Values[domain.Car] != (domain.Balance{100, 300}) {
+				t.Fatal("旧版草稿的两人份额丢失")
+			}
+			samples := fmt.Sprintf(`"code":"asset.car","samples":[{"Date":"%s-03-15","Selected":true,"Price":"10.01","Memo":"null <样本>"},{"Date":"%s-03-16","Selected":true,"Price":"10.02"}]`, tt.period[:4], tt.period[:4])
+			preview := put(v.Version, `"action":"samples","preview":true,`+samples, 200)
+			if preview.Comparison == nil || preview.Comparison.Price != 1002 || read().Version != v.Version {
+				t.Fatal("预览异常或写入草稿")
+			}
+			saved := put(v.Version, `"action":"samples",`+samples, 200)
+			if saved.Values[domain.Car].Total() != 400 || saved.Version != read().Version {
+				t.Fatal("保存样本不应改动余额")
+			}
+			put(v.Version, `"action":"adopt",`+samples, 409)
+			v = put(saved.Version, `"action":"adopt",`+samples, 200)
+			if v.Values[domain.Car] != (domain.Balance{251, 751}) || v.Version != read().Version {
+				t.Fatal("采用估值后份额或版本不符")
+			}
+			v = put(v.Version, `"action":"samples","code":"asset.car","samples":[]`, 200)
+			if len(read().Markets[domain.Car].Adopted.Samples) != 2 {
+				t.Fatal("编辑样本覆盖了确认依据")
+			}
+			v = put(v.Version, `"action":"revertMarket","code":"asset.car"`, 200)
+			if v.Values[domain.Car].Total() != 400 {
+				t.Fatal("撤销未恢复原估值")
+			}
+			v = put(v.Version, `"action":"adopt",`+samples, 200)
+			for _, code := range []string{domain.Cash, domain.Equity} {
+				v = put(v.Version, fmt.Sprintf(`"action":"balance","code":%q,"amounts":[500,200]`, code), 200)
+			}
+			v = put(v.Version, `"action":"archive"`, 200)
+			put(v.Version, `"action":"samples",`+samples, 400)
+			put(v.Version, `"action":"adopt",`+samples, 400)
+			put(v.Version, `"action":"revertMarket","code":"asset.car"`, 400)
+			if !read().Frozen || read().Markets[domain.Car].Adopted.Price != 1002 {
+				t.Fatal("归档依据丢失")
+			}
+			var data string
+			if err := db.QueryRow("SELECT data FROM asset_snapshots WHERE period=?", tt.period).Scan(&data); err != nil || strings.Contains(data, "样本") || !strings.Contains(data, `"asset.car":1002`) {
+				t.Fatalf("快照只能含家庭合计，got = %s, %v", data, err)
+			}
+		})
+	}
+	if records, err := audits.RecentMarket(ctx); err != nil || len(records) != 0 {
+		t.Fatal("本地手录不产生外发记录")
+	}
+	if _, err = audits.BeginMarket(ctx, "market.invalid", []string{"city", "quarter"}); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest("GET", "/assets?period=2024Q1", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "market.invalid") || strings.Contains(rec.Body.String(), "演示设置") {
+		t.Fatal("资产页没有正确显示外发记录")
+	}
+}

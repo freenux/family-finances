@@ -34,6 +34,7 @@ type Handler struct {
 	bucketEng    *usecase.BucketEngine
 	exportUC     *usecase.Export
 	txRepo       port.TransactionRepo
+	marketAudit  port.MarketAuditRepo
 	catRepo      port.CategoryRepo
 	ruleRepo     port.CategoryRuleRepo
 	reportRepo   port.ReportRepo
@@ -67,6 +68,7 @@ type Deps struct {
 	BucketEng    *usecase.BucketEngine
 	Export       *usecase.Export
 	TxRepo       port.TransactionRepo
+	MarketAudit  port.MarketAuditRepo
 	CatRepo      port.CategoryRepo
 	RuleRepo     port.CategoryRuleRepo
 	ReportRepo   port.ReportRepo
@@ -99,6 +101,7 @@ func New(d Deps) *Handler {
 		bucketEng:    d.BucketEng,
 		exportUC:     d.Export,
 		txRepo:       d.TxRepo,
+		marketAudit:  d.MarketAudit,
 		catRepo:      d.CatRepo,
 		ruleRepo:     d.RuleRepo,
 		reportRepo:   d.ReportRepo,

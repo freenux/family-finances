@@ -30,7 +30,7 @@ func shared(n int64) domain.Balance {
 	return domain.Balance{(n + 1) / 2, n / 2}
 }
 
-// 已知归属时按原比例分配尾差。没有期初份额时，首次采用估值默认均分。
+// 房贷按原比例分配。
 func distribute(n int64, base domain.Balance) domain.Balance {
 	if base.Total() == 0 {
 		return shared(n)
@@ -97,7 +97,7 @@ func valuation(q *domain.AssetQuarter, code string, v domain.Valuation, estimate
 		return AssetInputError("请选择估值方式")
 	}
 	if q.Checked[code] {
-		q.Values[code] = distribute(estimate, q.Values[code])
+		q.Values[code] = marketShares(estimate, q.Values[code])
 	}
 	return nil
 }
@@ -248,6 +248,7 @@ func calculatePlans(q *domain.AssetQuarter) error {
 var planCodes = []string{domain.House, domain.Car, domain.Mortgage, domain.Pension, domain.Deposit}
 
 func changePlan(q *domain.AssetQuarter, c AssetChange) error {
+	clearMarket(q, c.Code)
 	plans := c.Plans
 	clear := c.Action == "remove"
 	if clear {

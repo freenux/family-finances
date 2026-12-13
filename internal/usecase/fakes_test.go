@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"family-finances/internal/domain"
@@ -471,5 +472,33 @@ func (f *fakeAssetSnapshotRepo) WithQuarter(ctx context.Context, p domain.Period
 	if snap != nil {
 		return f.Upsert(ctx, snap)
 	}
+	return nil
+}
+
+type fakeMarketProvider string
+
+func (p fakeMarketProvider) Endpoint() string { return string(p) }
+func (p fakeMarketProvider) Decode(data []byte) ([]domain.MarketSample, error) {
+	if string(data) != "ok" {
+		return nil, AssetInputError("无效样本")
+	}
+	return []domain.MarketSample{{Price: 321}}, nil
+}
+
+type fakeMarketAudit struct {
+	port.MarketAuditRepo
+	reject bool
+	entry  port.MarketAudit
+}
+
+func (f *fakeMarketAudit) BeginMarket(_ context.Context, host string, fields []string) (int64, error) {
+	if f.reject {
+		return 0, AssetInputError("写入失败")
+	}
+	f.entry = port.MarketAudit{Host: host, Fields: strings.Join(fields, ","), Status: "pending"}
+	return 1, nil
+}
+func (f *fakeMarketAudit) FinishMarket(_ context.Context, _ int64, status string) error {
+	f.entry.Status = status
 	return nil
 }

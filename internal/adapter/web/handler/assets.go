@@ -17,6 +17,8 @@ type assetsVM struct {
 	pageBase
 	BookJSON    string
 	CatalogJSON string
+	RiskJSON    string
+	Audits      []port.MarketAudit
 }
 
 func (h *Handler) assetError(w http.ResponseWriter, err error) {
@@ -41,12 +43,32 @@ func (h *Handler) Assets(w http.ResponseWriter, r *http.Request) {
 		h.assetError(w, err)
 		return
 	}
+	var risk usecase.RiskBaseline
+	var audits []port.MarketAudit
+	if h.txRepo != nil {
+		risk, err = usecase.AssetRiskView(r.Context(), h.txRepo, label, time.Now())
+		if err != nil {
+			h.assetError(w, err)
+			return
+		}
+	}
+	if h.marketAudit != nil {
+		audits, err = h.marketAudit.RecentMarket(r.Context())
+		if err != nil {
+			h.assetError(w, err)
+			return
+		}
+	}
+	riskJSON, _ := json.Marshal(risk)
 	book, _ := json.Marshal(view)
 	catalog, _ := json.Marshal(domain.QuarterCatalog)
 	w.Header().Set("Cache-Control", "no-store")
 	h.renderPage(w, http.StatusOK, "assets", assetsVM{
-		pageBase: pageBase{Title: "家庭资产", Nav: "assets", Flash: h.flash.pop(w, r)},
-		BookJSON: string(book), CatalogJSON: string(catalog),
+		pageBase:    pageBase{Title: "家庭资产", Nav: "assets", Flash: h.flash.pop(w, r)},
+		RiskJSON:    string(riskJSON),
+		Audits:      audits,
+		BookJSON:    string(book),
+		CatalogJSON: string(catalog),
 	})
 }
 
@@ -54,8 +76,8 @@ func (h *Handler) Assets(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) SaveAssetSnapshot(w http.ResponseWriter, r *http.Request) {
 	var cmd usecase.AssetChange
 	// JSON null 解码到 int64 会静默变成 0，不能当作用户确认的余额。
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<10))
-	if err != nil || bytes.Contains(body, []byte("null")) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err != nil || containsNull(body) {
 		http.Error(w, "金额和到账选项不能为空", http.StatusBadRequest)
 		return
 	}
@@ -91,4 +113,19 @@ func (h *Handler) PrevAssetSnapshot(w http.ResponseWriter, r *http.Request) {
 		data = map[string]int64{}
 	}
 	writeJSON(w, map[string]any{"data": data, "found": found, "period": p.Previous().Label})
+}
+
+// 备注可以包含字符串 null，但输入值不能为 JSON 空值。
+func containsNull(body []byte) bool {
+	d := json.NewDecoder(bytes.NewReader(body))
+	d.UseNumber()
+	for {
+		t, err := d.Token()
+		if err != nil {
+			return false
+		}
+		if t == nil {
+			return true
+		}
+	}
 }
