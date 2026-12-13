@@ -109,6 +109,7 @@ func main() {
 		BucketEng:    bucketEng,
 		Export:       exportUC,
 		TxRepo:       txRepo,
+		MarketAudit:  sqlite.NewMarketAuditRepo(db),
 		CatRepo:      catRepo,
 		RuleRepo:     catRepo,
 		ReportRepo:   reportRepo,
@@ -147,6 +148,9 @@ func main() {
 	r.Handle("/static/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		// 静态资源嵌在二进制里，只随部署变化；给浏览器 1 小时缓存
 		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if req.URL.Path == "/static/js/vendor/ocr/worker.min.js" {
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'")
+		}
 		staticHandler.ServeHTTP(w, req)
 	}))
 

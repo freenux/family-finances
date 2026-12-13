@@ -1,6 +1,14 @@
 {{define "content"}}
 <script id="asset-book" type="application/json">{{rawJSON .BookJSON}}</script>
 <script id="asset-catalog" type="application/json">{{rawJSON .CatalogJSON}}</script>
+<script id="asset-risk" type="application/json">{{rawJSON .RiskJSON}}</script>
+<template id="market-audit">
+  <section class="panel pad"><h2>行情外发记录</h2>
+  <p>仅显示最近 50 次外发尝试。手录样本和本地截图识别不会产生记录。</p>
+  {{range .Audits}}<div class="box"><strong>{{.Host}}</strong> · {{if eq .Status "success"}}成功{{else if eq .Status "timeout"}}超时{{else if eq .Status "failed"}}失败{{else}}结果待确认{{end}}
+  <p>{{.Time}} UTC</p><small>字段名　{{.Fields}}</small></div>{{else}}<p class="note">暂无外发记录</p>{{end}}
+  </section>
+</template>
 <div id="asset-page">
   <nav aria-label="资产导航">
     <button data-do="home" class="active">季度更新</button>
@@ -8,6 +16,7 @@
     <button data-do="analysis">变化分析</button>
     <button data-do="history">历史快照</button>
     <button data-do="salary">工资计划</button>
+    <button data-do="privacy">隐私记录</button>
   </nav>
   {{if .Flash}}<p class="note">{{.Flash}}</p>{{end}}
   <div id="app"></div>

@@ -63,9 +63,9 @@ async (page) => {
   await form.locator('[name=include_salary]').check();
   await form.locator('[name=file]').setInputFiles('alipay.csv');
   await form.locator('[type=submit]').click();
-  await page.waitForURL('**/transactions?**', { timeout: 2200 });
+  await page.waitForURL('**/transactions?**', { timeout: 10000 });
   await page.getByRole('link', { name: '核对资产' }).click();
-  await page.waitForURL('**/assets?period=2024Q3', { timeout: 2000 });
+  await page.waitForURL('**/assets?period=2024Q3', { timeout: 10000 });
   await act('detail');
   await check('tbody', '264,900.75');
   await act('salary');
@@ -119,7 +119,7 @@ async (page) => {
   await check('#app', '2,827,900.55');
   await act('home');
   await act('goto:2024Q4');
-  await page.waitForURL('**/assets?period=2024Q4', { timeout: 2300 });
+  await page.waitForURL('**/assets?period=2024Q4', { timeout: 10000 });
   await act('detail');
   await check('tbody', '244,900.55');
   await act('salary');

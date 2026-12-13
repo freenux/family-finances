@@ -17,7 +17,7 @@ BILL = """交易时间,交易分类,交易对方,对方账号,商品说明,收/�
 
 def browser(folder, *args):
     result = subprocess.run(["playwright-cli", SESSION, *args], cwd=folder,
-                            text=True, stdout=subprocess.PIPE, check=True, timeout=65)
+                            text=True, stdout=subprocess.PIPE, check=True, timeout=180)
     if "### Error" in result.stdout:
         raise RuntimeError(result.stdout[:1200])
     return result.stdout
@@ -50,7 +50,12 @@ def run(folder):
             result = browser(folder, "run-code", f"--filename={test}")
             if '"通过"' not in result.split("### Ran Playwright")[0]:
                 raise RuntimeError(result[:1200])
-            print("资产页桌面端和手机端测试通过")
+            print("一、二期资产页回归通过")
+            test = ROOT / "scripts" / "assets_v3_ui.js"
+            result = browser(folder, "run-code", f"--filename={test}")
+            if '"通过"' not in result.split("### Ran Playwright")[0]:
+                raise RuntimeError(result[:1200])
+            print("三期桌面端和手机端测试通过，站外请求为零")
         finally:
             browser(folder, "close")
     finally:

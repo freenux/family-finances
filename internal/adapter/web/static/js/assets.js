@@ -141,17 +141,18 @@
   function table(data) {
     return `<section class="panel"><div class="between panelhead"><h2>资产明细</h2><div class="tabs" aria-label="明细范围">
  ${['家庭', 'Husband', 'Wife'].map((s, i) => `<button data-do="member:${i - 1}" class="${member === i - 1 ? 'on' : ''}" aria-pressed="${member === i - 1}">${s}</button>`).join('')}</div></div>
- <table><thead><tr><th>资产科目</th><th>本季金额</th><th>较上次</th><th>状态</th><th></th></tr></thead><tbody>
+ <table><thead><tr><th>资产与负债</th><th>本季金额</th><th>较上次</th><th>状态</th><th></th></tr></thead><tbody>
  ${catalog
    .map(({ Name: name, Code: code }, i) => {
      const [id, color, tint] = styles[code] || ['card', '#64748d', '#edf1f7'];
+     const sign = catalog[i].Group === 'liability' ? -1 : 1;
      const unallocated = member >= 0 && data[i][2] !== 0;
      const change =
        !validBase || unallocated || (member >= 0 && previous[i][2])
          ? '—'
-         : delta(picked(data[i]) - picked(previous[i]));
+         : delta(sign * (picked(data[i]) - picked(previous[i])));
      return `<tr data-do="edit:${i}"><td><button class="rowtitle" type="button"><span class="tile" style="--color:${color};--tint:${tint}">${icon(id, 19)}</span>${name}</button></td>
- <td>${unallocated ? '未分配' : money(picked(data[i]))}<span class="mobileDiff" style="display:none">${change}</span></td><td>${change}</td>
+ <td>${unallocated ? '未分配' : money(picked(data[i]) * sign)}<span class="mobileDiff" style="display:none">${change}</span></td><td>${change}</td>
  <td>${status(i)}</td><td>${icon('right', 15)}</td></tr>`;
    })
    .join('')}</tbody></table></section>`;
@@ -199,24 +200,27 @@
   function card(k) {
     const v = state.Plans[k],
       house = k === 'House',
-      used = v && state.Checked[plans.codes[k]],
+      adopted = state.Markets?.[plans.codes[k]]?.Adopted,
+      used = adopted || (v && state.Checked[plans.codes[k]]),
       locked = state.Frozen;
     const caption = hidden
       ? '档案已隐藏'
-      : !v
-        ? locked
-          ? '仅保留余额'
+      : adopted
+        ? adopted.Samples.length + ' 笔成交 · 中位数 ' + money(adopted.Median) + (house ? '/㎡' : '')
+        : !v
+          ? locked
+            ? '仅保留余额'
+            : house
+              ? '填写面积和参考单价'
+              : '按车龄和里程推算折旧'
           : house
-            ? '填写面积和参考单价'
-            : '按车龄和里程推算折旧'
-        : house
-          ? v.Area / 100 + ' ㎡ · ' + money(v.Unit) + '/㎡'
-          : plans.cars[v.Model] +
-            ' · ' +
-            (Number(period.slice(0, 4)) - v.Year) +
-            ' 年 · ' +
-            v.Km.toLocaleString('zh-CN') +
-            ' 公里';
+            ? v.Area / 100 + ' ㎡ · ' + money(v.Unit) + '/㎡'
+            : plans.cars[v.Model] +
+              ' · ' +
+              (Number(period.slice(0, 4)) - v.Year) +
+              ' 年 · ' +
+              v.Km.toLocaleString('zh-CN') +
+              ' 公里';
     const method = { manual: '手动估值', old: '沿用原值', estimate: house ? '参考估值' : '折旧估值' };
     const price =
       v && !used
@@ -229,12 +233,12 @@
     const label = locked ? '查看详情' : v ? '编辑档案' : '设置估值';
     const action = locked && !v ? 'edit:' + catalog.findIndex((a) => a.Code === plans.codes[k]) : 'plan:' + k;
     return `<article class="valuation">
-      <button class="illustration" data-do="${action}" aria-label="查看${plans.titles[k]}"><img src="/static/img/asset-${house ? 'home' : 'car'}.svg" alt=""><span class="chip ${used ? 'ok' : ''}">${used ? '已确认' : v ? method[v.Method] : locked ? '已归档' : '选填'}</span></button>
+      <button class="illustration" data-do="${action}" aria-label="查看${plans.titles[k]}"><img src="/static/img/asset-${house ? 'home' : 'car'}.svg" alt=""><span class="chip ${used ? 'ok' : ''}">${adopted ? '成交估值' : used ? '已确认' : v ? method[v.Method] : locked ? '已归档' : '选填'}</span></button>
       <div class="body"><div class="between"><h3>${house ? '自住房产' : '家庭用车'}</h3>${button(action, label, 'link')}</div>
       <p class="caption">${caption}</p>
       <div class="between"><b class="value">${money(price)}</b><span class="change">${validBase ? delta(price - prev(k)) : ''}</span></div>
       <small>${v && !used ? '待确认 · 已计入 ' + money(value(k)) : validBase ? baseName + ' 估值 ' + money(prev(k)) : '首次记录'}</small>
-      <div class="between foot">${button(action, '估值依据 ' + icon('right', 13), 'link')}${locked ? '<small>已归档</small>' : used ? button('undo:' + k, '撤销采用', 'use') : button(v ? 'use:' + k : action, v ? '采用估值' : '开始估值', 'use')}</div>
+      <div class="between foot">${button('market:' + k, '行情比对 ' + icon('right', 13), 'link')}${locked ? '<small>已归档</small>' : used ? button((adopted ? 'revertMarket:' : 'undo:') + k, '撤销采用', 'use') : button(v ? 'use:' + k : action, v ? '采用估值' : '开始估值', 'use')}</div>
       </div></article>`;
   }
   function updates() {
@@ -342,35 +346,21 @@
       ['公积金提取', p.Fund?.Draw || 0, '提取额从公积金转入活期。'],
       ['股票净转入', sum(state.Transfer), '投资损益已扣除净转入。'],
     ];
-    return `<div class="stack">${factors(net, true)}${
+    return `<div class="stack">${risk.metrics()}${factors(net, true)}${
       state.Legacy
         ? ''
         : `<section class="panel pad"><h2>哪些变化不影响净资产？</h2>
       ${items.map(([name, n, why]) => `<details class="breakdown"><summary>${name}　${money(n)}</summary><p>${why}</p></details>`).join('')}</section>`
     }</div>`;
   }
-  function scenario() {
-    return `<section class="panel pad"><h2>房价变化试算</h2><p class="muted">只看影响，不改动快照。</p>
- <label class="between summary-link">房价变化 <b id="shift">−5%</b></label>
- <input aria-label="房价变化" type="range" min="-20" max="20" value="-5" id="slider" ${hidden ? 'disabled' : ''}>
- <div class="between small"><span>−20%</span><span>0%</span><span>+20%</span></div>
- <div class="box" id="projection">${projection(-5)}</div></section>`;
-  }
-  function projection(pct) {
-    const d = Math.sign(pct) * Number((BigInt(value('House')) * BigInt(Math.abs(pct)) + 50n) / 100n);
-    return (
-      line('净资产变化', delta(d)) +
-      line('试算后净资产', money(total(rows()) + d)) +
-      line('试算后房产净值', money(value('House') + d - value('Debt')))
-    );
-  }
-  app.addEventListener('input', (e) => {
-    if (e.target.id !== 'slider') return;
-    const pct = Number(e.target.value);
-    document.querySelector('#shift').textContent = (pct > 0 ? '+' : '') + pct + '%';
-    document.querySelector('#projection').innerHTML = projection(pct);
+  const risk = assetRisk({ app, money, delta, line, sum, rows, previous, total, getState: () => state });
+  let disposeOCR;
+  panel.addEventListener('close', () => {
+    if (!panel.open) {
+      disposeOCR?.();
+      disposeOCR = null;
+    }
   });
-
   function render() {
     const data = rows(),
       net = total(data),
@@ -383,6 +373,14 @@
       '<button',
       '<button aria-label="' + (hidden ? '显示金额' : '隐藏金额') + '"',
     );
+    if (tab === 'privacy') {
+      app.innerHTML =
+        '<div class="between title"><h1>隐私记录</h1>' +
+        button('home', '返回总览') +
+        '</div>' +
+        document.querySelector('#market-audit').innerHTML;
+      return;
+    }
     if (tab === 'history') {
       app.innerHTML = `<div class="between title"><div class="flex"><h1>历史快照</h1>${eye}</div>${button('home', '返回总览')}</div>
  <section class="panel trans"><div class="between"><h2>已确认的季度</h2><small>家庭净资产</small></div>
@@ -421,8 +419,9 @@
  ${
    tab === 'detail'
      ? `<div class="columns">${table(data)}<aside>${progress()}${chart(net)}</aside></div>`
-     : `<div class="layout">${tab === 'analysis' ? analysis(net) : updates()}<aside class="stack">${summary(net, debt, eye)}${tab === 'analysis' ? scenario() : progress() + factors(net)}</aside></div>`
+     : `<div class="layout">${tab === 'analysis' ? analysis(net) : updates()}<aside class="stack">${summary(net, debt, eye)}${tab === 'analysis' ? risk.scenario(hidden) : progress() + factors(net)}</aside></div>`
  }`;
+    risk.update(true);
   }
   function notify(message) {
     clearTimeout(toastTimer);
@@ -432,6 +431,8 @@
   }
   function modal(title, body, confirm, submit, back = '') {
     document.querySelector('#notice').textContent = '';
+    disposeOCR?.();
+    disposeOCR = null;
     panel.innerHTML = `<form autocomplete="off"><div class="between"><h2 id="dialogTitle">${title}</h2>${button('close', icon('close'), 'close').replace('<button', '<button aria-label="关闭"')}</div>
  ${body}<div class="err" role="alert"></div>
  <div class="actions">${back || button('close', confirm ? '取消' : '关闭')}${confirm ? `<button type="submit" class="btn primary">${confirm}</button>` : ''}</div></form>`;
@@ -439,7 +440,11 @@
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (!submit) return;
-      const controls = form.querySelectorAll('button');
+      if (form.querySelector('.ocr[open]')) {
+        form.querySelector('.err').textContent = '请先确认填入截图金额，或取消识别后手填。';
+        return;
+      }
+      const controls = form.querySelectorAll('button:enabled');
       controls.forEach((b) => (b.disabled = true));
       try {
         await submit(form);
@@ -540,6 +545,7 @@
     } else
       top = `<p>填写两人各自的份额，共同持有的部分请勿重复填写。</p>
  <div class="between">${baseName}合计 ${money(sum(previous[i]))}${carry}</div>`;
+    if (state.Markets?.[code]?.Adopted) top += '<p class="note">手填份额将替换已采用的成交估值。</p>';
     if (key && !backToPlan)
       top +=
         (adjust
@@ -553,7 +559,11 @@
     if (v[2]) top += '<p>旧快照中有 ' + money(v[2]) + ' 未分配。请填写两人的完整余额以替换家庭合计。</p>';
     modal(
       heading,
-      top + inputs(v[2] ? [0, 0] : v) + extra + '<div class="note" aria-live="polite"></div>',
+      top +
+        inputs(v[2] ? [0, 0] : v) +
+        extra +
+        (i <= 2 ? assetOCR.markup : '') +
+        '<div class="note" aria-live="polite"></div>',
       wizard ? '保存并继续' : '确认更新',
       async (form) => {
         const amountsPair = amounts(form);
@@ -571,6 +581,7 @@
       },
       wizard && i === 1 ? button('first', '上一步') : '',
     );
+    if (i <= 2) disposeOCR = assetOCR.mount(panel, i === 2 ? state.Plans.Bank : null, state.Impact);
     if (v[2]) panel.querySelectorAll('input[name^=amount]').forEach((el) => (el.value = ''));
     live((a) => {
       const value = sum(a);
@@ -648,7 +659,7 @@
       locked ? '季度快照 · ' + period : incomplete ? '季度快照预览' : '3 / 3　核对季度快照',
       `<p>${locked ? '已确认的快照仅供查看。' : incomplete ? '尚有项目待核对。未采用的推算值不计入快照。' : canArchive ? '请核对 ' + period + ' 季末余额，归档后将锁定。' : '当季尚未结束，已保存草稿。季度结束后可归档。'}</p>
  ${!locked && state.Flows.Pending ? `<p class="down">尚有 ${state.Flows.Pending} 笔待审核流水未计入，归档后补录不会改写本季快照。</p>` : ''}
- <div class="box">${data.map((v, i) => line(catalog[i].Name + (locked ? '' : '　' + status(i)), money(sum(v)))).join('')}
+ <div class="box">${data.map((v, i) => line(catalog[i].Name + (locked ? '' : '　' + status(i)), money(sum(v) * (catalog[i].Group === 'liability' ? -1 : 1)))).join('')}
  ${line('家庭净资产', money(total(data)), 'sum')}</div>
  ${state.Legacy ? '' : `<div class="note">现金校准差额　${delta(sum(data[0]) - sum(state.Estimate))}${validBase ? '<br>投资损益　' + delta(state.Changes.Investment) : ''}</div>`}`,
       incomplete ? '继续核对' : canArchive ? '确认并归档' : '',
@@ -675,7 +686,7 @@
     const [action, n] = target.dataset.do.split(':');
     if (
       hidden &&
-      !['home', 'detail', 'analysis', 'history', 'member', 'eye', 'close', 'tip'].includes(action)
+      !['home', 'detail', 'analysis', 'history', 'privacy', 'member', 'eye', 'close', 'tip'].includes(action)
     ) {
       notify('金额已隐藏，请先点击眼睛图标显示金额');
       return;
@@ -684,6 +695,7 @@
       case 'home':
       case 'detail':
       case 'analysis':
+      case 'privacy':
       case 'history':
         tab = action;
         render();
@@ -714,6 +726,15 @@
           false,
           n,
         );
+        break;
+      case 'market':
+        assetMarket({ panel, modal, request, save, finish, money, delta, line, plans }, state, n);
+        break;
+      case 'revertMarket':
+        modal('撤销成交估值', '<p>恢复采用前的估值方式，保留本季样本。</p>', '确认撤销', async () => {
+          await save('revertMarket', { code: plans.codes[n] });
+          finish('已撤销成交估值');
+        });
         break;
       case 'plan':
         plans.edit(state, n);

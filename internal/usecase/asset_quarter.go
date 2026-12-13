@@ -27,6 +27,8 @@ type AssetChange struct {
 	Overseas int64
 	Plans    domain.AssetPlans
 	Preview  bool
+	Area     string
+	Samples  []SampleInput
 }
 
 type QuarterView struct {
@@ -36,6 +38,7 @@ type QuarterView struct {
 	Closed       bool
 	PendingPlans []string
 	Changes      NetChanges
+	Comparison   *domain.MarketEvidence `json:",omitempty"`
 }
 
 func quarterVersion(q domain.AssetQuarter) string {
@@ -62,8 +65,8 @@ func (s *AssetSnapshotService) Quarter(ctx context.Context, label string, change
 		if change == nil {
 			return nil, nil, nil
 		}
-		if change.Preview && change.Action != "plan" {
-			return nil, nil, AssetInputError("仅支持预览资产计划")
+		if change.Preview && change.Action != "plan" && change.Action != "samples" {
+			return nil, nil, AssetInputError("仅支持预览资产计划或成交比对")
 		}
 		if q.Frozen {
 			return nil, nil, AssetInputError("已确认的快照不能修改")
@@ -71,7 +74,12 @@ func (s *AssetSnapshotService) Quarter(ctx context.Context, label string, change
 		if change.Version != view.Version {
 			return nil, nil, port.ErrQuarterConflict
 		}
-		if err := applyChange(&q, *change, view.Closed); err != nil {
+		if change.Action == "samples" || change.Action == "adopt" || change.Action == "revertMarket" {
+			view.Comparison, err = changeMarket(&q, *change)
+		} else {
+			err = applyChange(&q, *change, view.Closed)
+		}
+		if err != nil {
 			return nil, nil, err
 		}
 		view.AssetQuarter = q
@@ -129,6 +137,10 @@ func loadQuarter(p domain.Period, in port.QuarterInput) (domain.AssetQuarter, er
 			return q, nil
 		}
 		q.Checked = maps.Clone(q.Checked)
+		if q.Checked == nil {
+			q.Checked = map[string]bool{}
+		}
+		q.Markets = maps.Clone(q.Markets)
 	}
 	previous := oldBalances(in.Previous)
 	if in.Base != nil {
@@ -160,6 +172,12 @@ func loadQuarter(p domain.Period, in port.QuarterInput) (domain.AssetQuarter, er
 			carryPlans(&q, in.Base, p)
 		} else if q.Base != in.Previous.Period {
 			// 补录了更近的快照，保留已填写的计划参数，重新核对估值。
+			for code, b := range q.Markets {
+				if b.Adopted != nil {
+					clearMarket(&q, code)
+					delete(q.Checked, code)
+				}
+			}
 			if q.Plans.House != nil {
 				delete(q.Checked, domain.House)
 			}
@@ -257,6 +275,11 @@ func recalculate(q *domain.AssetQuarter) error {
 	if err := calculatePlans(q); err != nil {
 		return err
 	}
+	for code, b := range q.Markets {
+		if b.Adopted != nil {
+			q.Values[code] = b.Adopted.Shares
+		}
+	}
 	f := q.Flows
 	old := q.Estimate
 	q.Estimate = q.Opening
@@ -292,6 +315,7 @@ const maxBalance int64 = 999_999_999_999
 
 func applyChange(q *domain.AssetQuarter, c AssetChange, closed bool) error {
 	if c.Action == "undo" {
+		clearMarket(q, c.Code)
 		if (c.Code != domain.House || q.Plans.House == nil) && (c.Code != domain.Car || q.Plans.Car == nil) {
 			return AssetInputError("没有可撤销的估值")
 		}
@@ -364,6 +388,7 @@ func applyChange(q *domain.AssetQuarter, c AssetChange, closed bool) error {
 			}
 			q.Overseas = c.Overseas
 		}
+		clearMarket(q, c.Code)
 		q.Values[c.Code] = domain.Balance{pair[0], pair[1]}
 		switch c.Code {
 		case domain.House:

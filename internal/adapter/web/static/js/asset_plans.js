@@ -66,7 +66,7 @@ function assetPlanEditor({ panel, modal, request, save, finish, quick, button, m
     switch (k) {
       case 'House':
         return (
-          '<p>填写附近同类房源的参考单价。无需填写地址，不联网查询。首次估值默认两人均分，已有份额按原比例分配。</p>' +
+          '<p>填写附近同类房源的参考单价。无需填写地址，不联网查询。已有份额按原比例分配，否则保留家庭合计。</p>' +
           grid(
             field('Area', '建筑面积（㎡）', v.Area, 100, 0, 2000),
             field('Unit', '参考单价（元/㎡）', v.Unit, 100, 0, 500000),
@@ -84,7 +84,7 @@ function assetPlanEditor({ panel, modal, request, save, finish, quick, button, m
         );
       case 'Car':
         return (
-          '<p>无需车牌。没有原值时请先手动估值。首次估值默认均分，已有份额按原比例分配。</p>' +
+          '<p>无需车牌。没有原值时请先手动估值。已有份额按原比例分配，否则保留家庭合计。</p>' +
           grid(
             select(
               'Model',
@@ -266,6 +266,9 @@ function assetPlanEditor({ panel, modal, request, save, finish, quick, button, m
     modal(
       titles[k],
       (!frozen && !value ? button('basis:' + k, '核对计划执行前的余额', 'link') : '') +
+        (s.Markets?.[code]?.Adopted && !frozen
+          ? '<p class="note">确认采用档案估值将替换成交估值。手录样本会保留。</p>'
+          : '') +
         fields(s, k, initial) +
         '<div id="result" aria-live="polite"></div>',
       frozen ? '' : wizard ? '确认并继续' : value ? '确认采用' : '保存计划',
@@ -294,8 +297,13 @@ function assetPlanEditor({ panel, modal, request, save, finish, quick, button, m
       clearTimeout(timer);
       if (event?.target.name.startsWith('sample')) {
         const samples = [els.sample1, els.sample2, els.sample3];
-        if (samples.every((el) => el.validity.valid && el.valueAsNumber > 0)) {
-          els.Unit.value = samples.sort((a, b) => a.valueAsNumber - b.valueAsNumber)[1].value;
+        const cents = (el) => {
+          if (!/^\d+(\.\d{1,2})?$/.test(el.value)) return 0;
+          const [whole, part = ''] = el.value.split('.');
+          return Number(whole) * 100 + Number(part.padEnd(2, '0'));
+        };
+        if (samples.every((el) => el.validity.valid && cents(el) > 0)) {
+          els.Unit.value = samples.sort((a, b) => cents(a) - cents(b))[1].value;
         }
       }
       if (event?.target.name === 'Model') els.Annual.value = [12, 10, 11][Number(els.Model.value)];
