@@ -663,6 +663,21 @@ table.tx-list .tx-col-status { width: 9%; }
 .tx-summary .positive { color: var(--positive); }
 .tx-summary .negative { color: var(--negative); }
 
+.tx-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tx-pagination > .meta-sm { margin-inline-end: auto; }
+.tx-pagination .btn:disabled { opacity: .55; cursor: default; }
+.tx-page-number { display: inline-flex; align-items: center; gap: 4px; }
+.tx-page-number input { width: 4.75em; text-align: center; }
+
 .rule-apply-bar {
   display: flex;
   justify-content: space-between;

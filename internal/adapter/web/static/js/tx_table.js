@@ -2,6 +2,9 @@
 // 首屏通过 SSR 嵌入的 #data-transactions / #data-categories bootstrap，
 // 周期切换时 GET /api/transactions 刷新 rows。依赖 period_utils.js。
 function txTable() {
+  const pageSize = 25;
+  const collator = new Intl.Collator('zh-CN');
+  let pendingRequest;
   const txData = JSON.parse(document.getElementById('data-transactions').textContent || '[]');
   const catData = JSON.parse(document.getElementById('data-categories').textContent || '[]');
   const ruleEl = document.getElementById('data-rule');
@@ -46,6 +49,11 @@ function txTable() {
 
   return {
     rows: txData,
+    rowsHaveRaw: true,
+    rawRows: null,
+    filtered: [],
+    totals: { income: 0, expense: 0, net: 0 },
+    page: 1,
     groupedCategories: groups,
     catNameById,
     specials: specialData,
@@ -77,6 +85,14 @@ function txTable() {
       // 顶部账户与「账户」复选框保持一致：family 展开成两项都勾，单个账户只勾那一项
       // （SSR 那批 rows 本来就已经按 account 过滤过了，这里只是让复选框 UI 别看着对不上）。
       this.accountFilter = this.account === 'family' ? ['husband', 'wife'] : [this.account];
+      this.$watch(
+        '[keyword, directionFilter, memberFilter, sourceFilter, accountFilter, statusFilter, ' +
+        'categoryFilter, specialFilter, activeRule, sortKey, sortDir]',
+        () => { this.page = 1; },
+      );
+      this.$watch('keyword', (keyword) => {
+        if (keyword.trim() && !this.rowsHaveRaw && !this.loading) this.fetchTransactions(true);
+      });
 
       if (this.activeRule) {
         // 从「分类规则」页应用规则跳转过来（?rule_id=...）：按规则本身预筛，
@@ -133,24 +149,47 @@ function txTable() {
       window.history.replaceState(null, '', window.location.pathname + (s ? '?' + s : ''));
     },
 
-    async fetchTransactions() {
+    async fetchTransactions(rawOnly = false) {
+      pendingRequest?.abort();
+      const request = new AbortController();
+      pendingRequest = request;
       this.loading = true;
       this.errorMsg = '';
       const q = this.apiParams();
-      this.syncURL();
+      const compact = !rawOnly && this.granularity === 'year' && !this.activeRule && !this.keyword.trim();
+      if (rawOnly) q.set('detail', 'raw');
+      else if (compact) q.set('detail', 'compact');
+      if (!rawOnly) this.syncURL();
       try {
-        const r = await fetch('/api/transactions?' + q.toString());
+        const r = await fetch('/api/transactions?' + q.toString(), { signal: request.signal });
         if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()));
         const data = await r.json();
+        if (pendingRequest !== request) return;
+        if (rawOnly) {
+          this.rawRows = data.raw_rows;
+          this.rowsHaveRaw = true;
+          return;
+        }
+        this.page = 1;
+        this.rawRows = null;
+        this.rowsHaveRaw = !compact;
         this.rows = data.transactions || [];
+        // 输入可能发生在年度请求发出之后。
+        if (compact && this.keyword.trim()) return this.fetchTransactions(true);
       } catch (e) {
-        this.errorMsg = e.message;
+        if (pendingRequest === request) this.errorMsg = e.message;
       } finally {
-        this.loading = false;
+        if (pendingRequest === request) this.loading = false;
       }
     },
 
-    get filtered() {
+    updateResults() {
+      const filtered = this.filterTransactions();
+      this.filtered = filtered;
+      this.totals = this.sumTransactions(filtered);
+    },
+
+    filterTransactions() {
       const kw = this.keyword.trim().toLowerCase();
       const dir = this.directionFilter;
       const sources = new Set(this.sourceFilter);
@@ -160,7 +199,9 @@ function txTable() {
       const specialFilter = this.specialFilter;
 
       const memberFilter = this.memberFilter;
-      let out = this.rows.filter((t) => {
+      const rule = this.activeRule;
+      const rawRows = this.rawRows;
+      const out = this.rows.filter((t) => {
         if (dir !== 'all' && t.direction !== dir) return false;
         if (memberFilter === '__none__') {
           if (t.member) return false;
@@ -189,15 +230,17 @@ function txTable() {
             (t.counterparty || '') + ' ' +
             (t.description || '') + ' ' +
             (t.note || '') + ' ' +
-            (t.raw_row || '')
+            (t.raw_row || rawRows?.[t.id] || '')
           ).toLowerCase();
           if (!hay.includes(kw)) return false;
         }
-        if (this.activeRule && !this.matchesRule(t, this.activeRule)) return false;
+        if (rule && !this.matchesRule(t, rule)) return false;
         return true;
       });
 
       const key = this.sortKey;
+      // 接口已按日期倒序返回流水，同一天的流水也保留原有顺序。
+      if (key === 'occurred_at' && this.sortDir === 'desc') return out;
       const sign = this.sortDir === 'asc' ? 1 : -1;
       out.sort((a, b) => {
         let av = a[key], bv = b[key];
@@ -213,7 +256,7 @@ function txTable() {
         if (typeof av === 'number' && typeof bv === 'number') {
           return (av - bv) * sign;
         }
-        return String(av).localeCompare(String(bv), 'zh-CN') * sign;
+        return collator.compare(String(av), String(bv)) * sign;
       });
       return out;
     },
@@ -221,16 +264,42 @@ function txTable() {
     get memberOptions() {
       const set = new Set();
       for (const t of this.rows) if (t.member) set.add(t.member);
-      return [...set].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+      return [...set].sort(collator.compare);
     },
 
-    get totals() {
+    sumTransactions(filtered) {
       let income = 0, expense = 0;
-      for (const t of this.filtered) {
+      for (const t of filtered) {
         if (t.direction === 'income') income += t.amount_fen;
         else expense += t.amount_fen;
       }
       return { income, expense, net: income - expense };
+    },
+
+    get pageCount() {
+      return Math.max(1, Math.ceil(this.filtered.length / pageSize));
+    },
+
+    get resultsReady() {
+      return !this.loading && (this.rowsHaveRaw || !this.keyword.trim());
+    },
+
+    get currentPage() {
+      return Math.min(this.page, this.pageCount);
+    },
+
+    get pageStart() {
+      return (this.currentPage - 1) * pageSize;
+    },
+
+    get visibleRows() {
+      return this.filtered.slice(this.pageStart, this.pageStart + pageSize);
+    },
+
+    goToPage(value) {
+      const page = Math.trunc(Number(value));
+      if (Number.isFinite(page)) this.page = Math.max(1, Math.min(page, this.pageCount));
+      return this.currentPage;
     },
 
     sortBy(key) {
