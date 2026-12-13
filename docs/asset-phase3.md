@@ -14,7 +14,7 @@
 - 现金和股票核对步骤、合并的定期及银行理财明细增加「截图录入」。浏览器选图、裁剪、识别数字、人工校正、明确确认，替换选中成员的汇总金额。保留另一人金额。已有到期计划时，区分计划前余额和季末校准，禁止重复计息。股票保留海外权益的原有校验。
 - 正式页面使用本地打包的 Tesseract.js、Worker、WASM 和数字识别所需的英文模型。仅在用户点击「识别选区」后加载，禁用 CDN 与远端回退。代价是静态包体积增加、首次加载较慢、移动端内存与识别准确度需实测。只识别用户框选区域的数字，不承诺自动判断账户口径。测试使用合成截图，手机端通过浏览器模拟窄屏。取消、组件不可用、超时或识别失败均可直接手填。
 - 原图、裁剪、候选文字仅在浏览器内存中处理，关闭时释放画布、对象 URL 与 Worker。不上传、不持久化、不进日志。只向家庭账本提交最终确认金额，不调用视觉模型，不设置外发授权。
-- 「隐私记录」为资产页子视图。新增 `port.MarketAuditRepo` 与 SQLite goose 017 迁移，含 Down。只记录外发尝试时间、主机、字段名和结果状态，不记值、URL 参数、响应正文或原始错误。审计不可写时不外发。纯手录及本地识别不生成外发记录。
+- 「隐私记录」为资产页子视图。新增 `port.MarketAuditRepo` 与 SQLite goose 018 迁移，含 Down。只记录外发尝试时间、主机、字段名和结果状态，不记值、URL 参数、响应正文或原始错误。审计不可写时不外发。纯手录及本地识别不生成外发记录。
 
 ## 草稿与分析
 
@@ -43,7 +43,7 @@
 | 2. 外发记录 | `TestAssetMarketIntegration` 和三期页面测试验证本地操作不产生日志，外发记录能显示。 |
 | 3. 查询保护 | `TestQueryMarket` 使用假适配器和两个 TLS 测试服务，覆盖主机、确认、重定向、超时、禁止字段、审计失败、日志脱敏及解析失败。 |
 | 4. 精度和归属 | `TestHundredths`、`TestCompareMarket`、`TestMarketShares`、`TestMarketReplacesPlanAndReverts` 验证精度、舍入、份额、样本筛选和撤销。 |
-| 5. 季度兼容 | `TestAssetMarketIntegration` 覆盖一、二期草稿、预览、409、确认依据、归档锁和家庭合计。`TestMarketAuditMigration017` 在临时 SQLite 上回滚至 016，再执行 017。 |
+| 5. 季度兼容 | `TestAssetMarketIntegration` 覆盖一、二期草稿、预览、409、确认依据、归档锁和家庭合计。`TestMarketAuditMigration018` 在临时 SQLite 上回滚至 017，再执行 018。 |
 | 6. 风险口径 | `TestAssetRiskView` 校验完整月份与日常支出。复用原有分桶查询，没有新增聚合 SQL。页面验证工资计划、切换成员、中断月数、零缺口、短缺和混合情景。 |
 | 7. 全量回归 | `go test -race ./...`、`go vet ./...`、`python3 scripts/test_assets_ui.py`。页面脚本在临时工作目录启动独立服务和数据库，运行一、二期回归及三期 1280、390、320 像素测试。 |
 
@@ -73,8 +73,8 @@
 - `internal/adapter/web/template/pages/assets.html`
 - `internal/domain/asset_quarter.go`
 - `internal/infrastructure/sqlite/market_audit.go`
-- `internal/infrastructure/sqlite/migration_017_test.go`
-- `internal/infrastructure/sqlite/migrations/017_market_audit.sql`
+- `internal/infrastructure/sqlite/migration_018_test.go`
+- `internal/infrastructure/sqlite/migrations/018_market_audit.sql`
 - `internal/port/market.go`
 - `internal/usecase/asset_market.go`
 - `internal/usecase/asset_market_test.go`

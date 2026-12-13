@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-func TestMarketAuditMigration017(t *testing.T) {
+func TestMarketAuditMigration018(t *testing.T) {
 	db := newMigratedDB(t)
-	if err := goose.DownTo(db, "migrations", 16); err != nil {
+	if err := goose.DownTo(db, "migrations", 17); err != nil {
 		t.Fatal(err)
 	}
 	if tableExists(t, db, "market_audit") || !tableExists(t, db, "asset_quarters") {
-		t.Fatal("回滚 017 只能移除审计表")
+		t.Fatal("回滚 018 只能移除审计表")
 	}
 	if err := Migrate(db); err != nil {
 		t.Fatal(err)

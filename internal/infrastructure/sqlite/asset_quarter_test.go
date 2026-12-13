@@ -52,9 +52,9 @@ func TestQuarterAtomicArchive(t *testing.T) {
 	}
 }
 
-func TestMigration016PreservesSnapshots(t *testing.T) {
+func TestMigration017PreservesSnapshots(t *testing.T) {
 	db := newMigratedDB(t)
-	if err := goose.DownTo(db, "migrations", 15); err != nil {
+	if err := goose.DownTo(db, "migrations", 16); err != nil {
 		t.Fatal(err)
 	}
 	if tableExists(t, db, "asset_quarters") || columnExists(t, db, "transactions", "deferred_payment") {
